@@ -1733,6 +1733,16 @@ fieldset.form-section > legend {
   gap: 3px;
 }
 
+.user-row .user-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.user-role-select {
+  min-width: 150px;
+}
+
 .user-row span {
   color: var(--muted);
   font-size: 11px;
@@ -1740,10 +1750,20 @@ fieldset.form-section > legend {
 
 .user-form {
   display: grid;
-  grid-template-columns: minmax(130px, 0.8fr) minmax(180px, 1.2fr) auto;
+  grid-template-columns: minmax(130px, 0.8fr) minmax(180px, 1.2fr) minmax(150px, 0.8fr) auto;
   align-items: end;
   gap: 9px;
   padding: 14px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 .user-form label {

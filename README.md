@@ -163,8 +163,23 @@ NVR_STATIC_DIR="$PWD/static" \
 python3 app/server.py
 ```
 
-Additional accounts can be created from the **Users** panel. All accounts
-currently have full Harpia NVR access.
+Additional accounts can be created from the **Users** panel with one of three
+profiles:
+
+- **Administrator:** full access, including users, settings, cameras, and
+  recordings.
+- **User / operator:** manages cameras, PTZ, recorders, and playback, but cannot
+  change users or server settings.
+- **Viewer:** read-only access to live cameras. Camera URLs,
+  credentials, diagnostics, and PTZ controls are not exposed.
+
+Existing accounts are migrated to Administrator, preserving access after an
+upgrade. Harpia NVR always requires at least one administrator account.
+
+**Português (pt-BR):** administradores têm acesso total; usuários operacionais
+podem trabalhar com câmeras, PTZ, gravação e reprodução; visualizadores recebem
+acesso somente de leitura às câmeras ao vivo, sem credenciais, configuração
+ou controles. Contas existentes permanecem como administradores após a migração.
 
 ## TrueNAS
 

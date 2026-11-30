@@ -633,7 +633,7 @@
                 <div class="panel-heading">
                   <div>
                     <h2>Users</h2>
-                    <p>Accounts allowed to manage Harpia NVR</p>
+                    <p>Administrators manage the system, operators manage cameras, and viewers watch streams.</p>
                   </div>
                   <span id="usersState" class="muted"></span>
                 </div>
@@ -646,6 +646,14 @@
                   <label>
                     Password
                     <input id="newPassword" type="password" autocomplete="new-password" required />
+                  </label>
+                  <label>
+                    Role
+                    <select id="newUserRole">
+                      <option value="user">User / operator</option>
+                      <option value="viewer">Viewer</option>
+                      <option value="admin">Administrator</option>
+                    </select>
                   </label>
                   <button class="primary-button" type="submit">Add User</button>
                 </form>

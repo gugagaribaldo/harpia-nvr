@@ -53,6 +53,15 @@ test("index does not contain duplicate ids", () => {
   assert.deepEqual([...new Set(duplicates)], []);
 });
 
+test("user management exposes role profiles and access-aware navigation", () => {
+  assert.match(html, /id=["']newUserRole["']/);
+  for (const role of ["admin", "user", "viewer"]) {
+    assert.match(html, new RegExp(`value=["']${role}["']`));
+  }
+  assert.match(app, /applyAccessProfile/);
+  assert.match(app, /update_user_role|\/api\/users\//);
+});
+
 test("camera stream credentials are masked by default", () => {
   assert.match(
     html,

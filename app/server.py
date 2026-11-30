@@ -148,6 +148,7 @@ try:
         db_conn as db_conn_impl,
         delete_session as delete_session_impl,
         delete_user as delete_user_impl,
+        get_user_role as get_user_role_impl,
         ensure_camera_schema,
         ensure_stream_token as ensure_stream_token_impl,
         get_app_settings as get_app_settings_impl,
@@ -158,6 +159,7 @@ try:
         setting_bool,
         setup_required as setup_required_impl,
         update_app_settings as update_app_settings_impl,
+        update_user_role as update_user_role_impl,
     )
     from app.ptz import (
         camera_time as camera_time_impl,
@@ -295,6 +297,7 @@ except ModuleNotFoundError:
         db_conn as db_conn_impl,
         delete_session as delete_session_impl,
         delete_user as delete_user_impl,
+        get_user_role as get_user_role_impl,
         ensure_camera_schema,
         ensure_stream_token as ensure_stream_token_impl,
         get_app_settings as get_app_settings_impl,
@@ -305,6 +308,7 @@ except ModuleNotFoundError:
         setting_bool,
         setup_required as setup_required_impl,
         update_app_settings as update_app_settings_impl,
+        update_user_role as update_user_role_impl,
     )
     from ptz import (
         camera_time as camera_time_impl,
@@ -549,11 +553,13 @@ def setup_required():
 def create_user(
     username,
     password,
+    role="user",
     initial_setup=False,
 ):
     return create_user_impl(
         username,
         password,
+        role,
         initial_setup,
         validate_username=validate_username,
         validate_password=validate_password,
@@ -578,6 +584,23 @@ def delete_user(
         current_username,
         validate_username=validate_username,
         unquote=unquote,
+        db_conn=db_conn,
+    )
+
+
+def update_user_role(username, role):
+    return update_user_role_impl(
+        username,
+        role,
+        validate_username=validate_username,
+        unquote=unquote,
+        db_conn=db_conn,
+    )
+
+
+def get_user_role(username):
+    return get_user_role_impl(
+        username,
         db_conn=db_conn,
     )
 

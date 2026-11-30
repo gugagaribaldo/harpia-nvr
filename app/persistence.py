@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 
 LOG_LEVELS = ("trace", "debug", "info", "warn", "error", "fatal")
+USER_ROLES = ("admin", "user", "viewer")
 LOG_LEVEL_ORDER = {
     level: index
     for index, level in enumerate(LOG_LEVELS)
@@ -16,6 +17,25 @@ APP_SETTING_DEFAULTS = {
     "auto_delete_old_recordings": True,
     "log_level": "info",
 }
+
+
+def normalize_user_role(value, default="viewer"):
+    role = str(value or "").strip().lower()
+    return role if role in USER_ROLES else default
+
+
+def ensure_user_schema(conn):
+    columns = {
+        row["name"]
+        for row in conn.execute(
+            "PRAGMA table_info(users)"
+        ).fetchall()
+    }
+    if "role" not in columns:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN "
+            "role TEXT NOT NULL DEFAULT 'admin'"
+        )
 
 
 def get_db(data_dir, db_path):
@@ -172,9 +192,9 @@ def bootstrap_auth_from_env(
         """
         INSERT INTO users (
             username, password_hash,
-            created_at, updated_at
+            role, created_at, updated_at
         )
-        VALUES (?, ?, ?, ?)
+        VALUES (?, ?, 'admin', ?, ?)
         """,
         (username, hashed, now, now),
     )
@@ -360,6 +380,7 @@ def setup_required(*, db_conn):
 def create_user(
     username,
     password,
+    role="user",
     initial_setup=False,
     *,
     validate_username,
@@ -370,6 +391,7 @@ def create_user(
 ):
     username = validate_username(username)
     password = validate_password(password)
+    role = "admin" if initial_setup else normalize_user_role(role)
     hashed = password_hash(password)
 
     with db_conn() as conn:
@@ -397,13 +419,14 @@ def create_user(
             """
             INSERT INTO users (
                 username, password_hash,
-                created_at, updated_at
+                role, created_at, updated_at
             )
-            VALUES (?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?)
             """,
             (
                 username,
                 hashed,
+                role,
                 now,
                 now,
             ),
@@ -415,7 +438,7 @@ def list_users(*, db_conn):
     with db_conn() as conn:
         rows = conn.execute(
             """
-            SELECT username, created_at, updated_at
+            SELECT username, role, created_at, updated_at
             FROM users
             ORDER BY username COLLATE NOCASE
             """
@@ -452,10 +475,24 @@ def delete_user(
         if not row:
             return False
 
-        count = conn.execute(
+        target = conn.execute(
+            "SELECT role FROM users WHERE username = ?",
+            (username,),
+        ).fetchone()
+        if target["role"] == "admin":
+            admin_count = conn.execute(
+                "SELECT COUNT(*) AS count FROM users "
+                "WHERE role = 'admin'"
+            ).fetchone()["count"]
+            if admin_count <= 1:
+                raise ValueError(
+                    "At least one administrator "
+                    "account is required."
+                )
+        user_count = conn.execute(
             "SELECT COUNT(*) AS count FROM users"
         ).fetchone()["count"]
-        if count <= 1:
+        if user_count <= 1:
             raise ValueError(
                 "At least one user account "
                 "is required."
@@ -467,6 +504,54 @@ def delete_user(
             (username,),
         )
     return True
+
+
+def update_user_role(
+    username,
+    role,
+    *,
+    validate_username,
+    unquote,
+    db_conn,
+):
+    username = validate_username(unquote(username))
+    role = normalize_user_role(role)
+    with db_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT role FROM users WHERE username = ?",
+            (username,),
+        ).fetchone()
+        if not row:
+            return False
+        if row["role"] == "admin" and role != "admin":
+            admin_count = conn.execute(
+                "SELECT COUNT(*) AS count FROM users "
+                "WHERE role = 'admin'"
+            ).fetchone()["count"]
+            if admin_count <= 1:
+                raise ValueError(
+                    "At least one administrator "
+                    "account is required."
+                )
+        conn.execute(
+            "UPDATE users SET role = ? "
+            "WHERE username = ?",
+            (role, username),
+        )
+    return True
+
+
+def get_user_role(username, *, db_conn):
+    with db_conn() as conn:
+        row = conn.execute(
+            "SELECT role FROM users WHERE username = ?",
+            (str(username or ""),),
+        ).fetchone()
+    return normalize_user_role(
+        row["role"] if row else None,
+        default="viewer",
+    )
 
 
 def authenticate_user(
@@ -695,11 +780,13 @@ def init_db(
             CREATE TABLE IF NOT EXISTS users (
                 username TEXT PRIMARY KEY,
                 password_hash TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'admin',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )
             """
         )
+        ensure_user_schema(conn)
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS sessions (

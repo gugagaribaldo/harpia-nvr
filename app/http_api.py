@@ -246,6 +246,7 @@ def do_POST(handler, app):
             username = app.create_user(
                 payload.get("username"),
                 payload.get("password"),
+                payload.get("role"),
             )
         except ValueError as exc:
             handler.send_error_json(
@@ -316,6 +317,31 @@ def do_PUT(handler, app):
         return
 
     match = re.match(
+        r"^/api/users/([^/]+)$",
+        parsed.path,
+    )
+    if match:
+        try:
+            updated = app.update_user_role(
+                match.group(1),
+                payload.get("role"),
+            )
+        except ValueError as exc:
+            handler.send_error_json(
+                HTTPStatus.BAD_REQUEST,
+                str(exc),
+            )
+            return
+        if not updated:
+            handler.send_error_json(
+                HTTPStatus.NOT_FOUND,
+                "User not found.",
+            )
+            return
+        handler.send_json({"ok": True})
+        return
+
+    match = re.match(
         r"^/api/cameras/([a-f0-9]+)$",
         parsed.path,
     )
@@ -345,6 +371,19 @@ def do_PUT(handler, app):
         HTTPStatus.NOT_FOUND,
         "Not found.",
     )
+
+
+def viewer_camera(camera):
+    return {
+        "id": camera["id"],
+        "name": camera["name"],
+        "enabled": camera["enabled"],
+        "view_rotation": camera.get(
+            "view_rotation", 0
+        ),
+        "ptz_enabled": False,
+        "tapo_enabled": False,
+    }
 
 
 def do_DELETE(handler, app):
@@ -427,6 +466,7 @@ def handle_auth_setup(handler, app, payload):
         {
             "ok": True,
             "username": username,
+            "role": app.get_user_role(username),
         },
         HTTPStatus.CREATED,
         headers=handler.session_cookies(session_id),
@@ -450,6 +490,7 @@ def handle_auth_login(handler, app, payload):
         {
             "ok": True,
             "username": username,
+            "role": app.get_user_role(username),
         },
         headers=handler.session_cookies(session_id),
     )
@@ -856,6 +897,11 @@ def handle_api_get(handler, app, parsed):
                     app.setup_required()
                 ),
                 "username": username,
+                "role": (
+                    handler.auth_role()
+                    if username
+                    else None
+                ),
             }
         )
         return
@@ -864,7 +910,12 @@ def handle_api_get(handler, app, parsed):
         handler.send_json(
             {
                 "cameras": (
-                    app.list_cameras()
+                    [
+                        viewer_camera(camera)
+                        for camera in app.list_cameras()
+                    ]
+                    if handler.auth_role() == "viewer"
+                    else app.list_cameras()
                 )
             }
         )
@@ -970,14 +1021,30 @@ def handle_api_get(handler, app, parsed):
 
     if parsed.path == "/api/status":
         cameras = app.list_cameras()
-        states = app.recorder.status()
+        role = handler.auth_role()
+        if role == "viewer":
+            cameras = [
+                viewer_camera(camera)
+                for camera in cameras
+            ]
+        states = (
+            app.recorder.status()
+            if role != "viewer"
+            else {}
+        )
         handler.send_json(
             {
                 "cameras": cameras,
                 "recorders": states,
-                "disk": app.disk_status(),
+                "disk": (
+                    app.disk_status()
+                    if role != "viewer"
+                    else {}
+                ),
                 "events": (
                     app.get_recent_events()
+                    if role != "viewer"
+                    else []
                 ),
                 "stream_token": (
                     app.get_stream_token()
@@ -990,14 +1057,23 @@ def handle_api_get(handler, app, parsed):
                 ),
                 "night_modes": (
                     app.night_modes.status()
+                    if role != "viewer"
+                    else {}
                 ),
                 "settings": (
                     app.get_app_settings()
+                    if role in ("admin", "user")
+                    else {}
                 ),
-                "users": app.list_users(),
+                "users": (
+                    app.list_users()
+                    if role == "admin"
+                    else []
+                ),
                 "username": (
                     handler.auth_user()
                 ),
+                "role": role,
                 "now": app.iso_now(),
             }
         )

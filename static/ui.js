@@ -84,7 +84,9 @@
   }
 
   function navigate(page, { updateHash = true } = {}) {
-    const next = normalizedPage(page);
+    let next = normalizedPage(page);
+    if (state.role === "viewer" && next !== "live") next = "live";
+    if (state.role === "user" && next === "settings") next = "dashboard";
     activePage = next;
     document.body.classList.toggle("live-wall-active", next === "live");
 
