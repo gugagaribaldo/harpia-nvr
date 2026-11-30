@@ -771,6 +771,7 @@ small,
 }
 
 .live-wall-panel {
+  position: relative;
   overflow: hidden;
   background: var(--video-bg);
 }
@@ -848,7 +849,7 @@ small,
 
 .wall-tile:hover .wall-tile-actions,
 .wall-tile:focus-within .wall-tile-actions {
-  opacity: 1;
+  opacity: 0;
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -978,6 +979,114 @@ small,
 
 .focus-panel {
   overflow: hidden;
+}
+
+body.live-wall-active {
+  overflow: hidden;
+}
+
+body.live-wall-active .topbar {
+  display: none;
+}
+
+body.live-wall-active .workspace {
+  height: 100vh;
+  padding: 8px;
+}
+
+body.live-wall-active [data-page="live"] {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  gap: 0;
+}
+
+body.live-wall-active [data-page="live"] > .page-heading {
+  position: absolute;
+  z-index: 40;
+  top: 10px;
+  right: 12px;
+  left: 12px;
+  min-height: 0;
+  justify-content: flex-end;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-5px);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+body.live-wall-active [data-page="live"] > .page-heading > div:first-child {
+  display: none;
+}
+
+body.live-wall-active [data-page="live"] > .page-heading .wall-toolbar {
+  border: 1px solid rgba(112, 139, 166, 0.42);
+  border-radius: 10px;
+  padding: 6px;
+  background: rgba(10, 17, 25, 0.88);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  pointer-events: auto;
+  backdrop-filter: blur(14px);
+}
+
+body.live-wall-active [data-page="live"]:hover > .page-heading,
+body.live-wall-active [data-page="live"] > .page-heading:focus-within {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+body.live-wall-active .wall-toolbar > label > span {
+  display: none;
+}
+
+body.live-wall-active .wall-toolbar > label {
+  gap: 0;
+}
+
+body.live-wall-active .wall-toolbar select,
+body.live-wall-active .wall-toolbar button,
+body.live-wall-active .wall-toolbar summary {
+  min-height: 34px;
+  font-size: 12px;
+}
+
+body.live-wall-active .wall-toolbar select {
+  width: 86px;
+  padding: 0 8px;
+}
+
+body.live-wall-active .live-wall-panel {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 3px;
+}
+
+body.live-wall-active .live-wall {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  padding: 0;
+  gap: 1px;
+}
+
+body.live-wall-active .focus-panel {
+  display: none;
+}
+
+body.live-wall-active .wall-tile-header {
+  padding: 6px 8px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.62), transparent);
+}
+
+body.live-wall-active .wall-tile-state {
+  display: none;
 }
 
 .live-controls,

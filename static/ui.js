@@ -86,6 +86,7 @@
   function navigate(page, { updateHash = true } = {}) {
     const next = normalizedPage(page);
     activePage = next;
+    document.body.classList.toggle("live-wall-active", next === "live");
 
     document.querySelectorAll("[data-page]").forEach((section) => {
       const active = section.dataset.page === next;

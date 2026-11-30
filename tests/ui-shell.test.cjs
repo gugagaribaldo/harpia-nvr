@@ -88,6 +88,15 @@ test("live wall exposes kiosk, fullscreen, paging, and focus controls", () => {
   assert.match(ui, /requestFullscreen/);
   assert.match(ui, /location\.pathname === ["']\/wall["']/);
   assert.match(ui, /focusedWallCameraId/);
+  assert.match(ui, /live-wall-active/);
+});
+
+test("live wall hides native video controls and prioritizes the grid", () => {
+  const player = fs.readFileSync(path.join(root, "static", "go2rtc-player.js"), "utf8");
+  const css = fs.readFileSync(path.join(root, "static", "styles.css"), "utf8");
+  assert.match(player, /closest\(["']\.wall-tile["']\)/);
+  assert.match(css, /body\.live-wall-active \.focus-panel/);
+  assert.match(css, /body\.live-wall-active \.topbar/);
 });
 
 test("refresh explicitly restarts live players before reloading status", () => {

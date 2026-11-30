@@ -12,7 +12,7 @@ class HarpiaNVRLivePlayer extends VideoRTC {
   oninit() {
     super.oninit();
     this.video.muted = true;
-    this.video.controls = true;
+    this.video.controls = !this.closest(".wall-tile");
     this.video.addEventListener("playing", () => {
       this.ready = true;
       this.dispatchState("playing", this.currentMode || "go2rtc");
