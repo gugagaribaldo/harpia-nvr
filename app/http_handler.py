@@ -157,11 +157,23 @@ class NvrHandler(SimpleHTTPRequestHandler):
             )
         return self._auth_user
 
+    def auth_role(self):
+        if not hasattr(self, "_auth_role"):
+            self._auth_role = (
+                self.app.get_user_role(
+                    self.auth_user()
+                )
+                if self.auth_user()
+                else None
+            )
+        return self._auth_role
+
     def is_public_path(self, parsed):
         public_paths = {
             "/login.html",
             "/styles.css",
             "/favicon.ico",
+            "/favicon.svg",
             "/api/health",
             "/api/auth/state",
             "/api/auth/login",
@@ -198,7 +210,45 @@ class NvrHandler(SimpleHTTPRequestHandler):
                 self.send_basic_auth_required()
                 return False
 
-        if self.auth_user():
+        username = self.auth_user()
+        if username:
+            role = self.auth_role()
+            admin_only = (
+                parsed.path.startswith("/api/users")
+                or parsed.path == "/api/settings"
+            )
+            if admin_only and role != "admin":
+                self.send_error_json(
+                    HTTPStatus.FORBIDDEN,
+                    "Administrator access required.",
+                )
+                return False
+            if (
+                role == "viewer"
+                and self.command not in ("GET", "HEAD")
+                and parsed.path != "/api/auth/logout"
+            ):
+                self.send_error_json(
+                    HTTPStatus.FORBIDDEN,
+                    "Viewer accounts are read-only.",
+                )
+                return False
+            if role == "viewer" and (
+                parsed.path.startswith("/api/cameras/")
+                or parsed.path in ("/api/cameras",)
+                or parsed.path in (
+                    "/api/coverage",
+                    "/api/segments",
+                )
+            ):
+                if parsed.path not in (
+                    "/api/cameras",
+                ):
+                    self.send_error_json(
+                        HTTPStatus.FORBIDDEN,
+                        "Viewer accounts are limited to live camera viewing.",
+                    )
+                    return False
             return True
 
         if parsed.path.startswith("/api/"):

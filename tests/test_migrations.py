@@ -132,6 +132,10 @@ class MigrationTests(unittest.TestCase):
                     ),
                     "existing-admin",
                 )
+                self.assertEqual(
+                    server.get_user_role("existing-admin"),
+                    "admin",
+                )
 
                 with server.db_conn() as upgraded:
                     columns = {
@@ -161,6 +165,13 @@ class MigrationTests(unittest.TestCase):
                         "tapo_password",
                     ):
                         self.assertIn(expected, columns)
+                    user_columns = {
+                        row["name"]
+                        for row in upgraded.execute(
+                            "PRAGMA table_info(users)"
+                        ).fetchall()
+                    }
+                    self.assertIn("role", user_columns)
 
                     token = upgraded.execute(
                         """

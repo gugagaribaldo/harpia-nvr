@@ -21,6 +21,22 @@ test("redesigned shell has distinct primary views", () => {
   }
 });
 
+test("web pages use the Harpia icon as favicon", () => {
+  const login = fs.readFileSync(path.join(root, "static", "login.html"), "utf8");
+  assert.match(html, /rel=["']icon["'][^>]+href=["']\/favicon\.svg["']/);
+  assert.match(login, /rel=["']icon["'][^>]+href=["']\/favicon\.svg["']/);
+  assert.ok(fs.existsSync(path.join(root, "static", "favicon.svg")));
+});
+
+test("web shell uses the fixed dark blue steel theme", () => {
+  const css = fs.readFileSync(path.join(root, "static", "styles.css"), "utf8");
+  assert.match(css, /--bg:\s*#0b1118/);
+  assert.match(css, /--accent:\s*#5c8fc2/);
+  assert.doesNotMatch(html, /id=["']themeToggle["']/);
+  assert.match(html, /dataset\.theme\s*=\s*["']dark["']/);
+  assert.match(html, /class=["']brand-mark["'][^>]+src=["']\/favicon\.svg["']/);
+});
+
 test("index keeps every DOM id used by the existing app controller", () => {
   const htmlIds = new Set(ids(html));
   const appIds = [
@@ -35,6 +51,15 @@ test("index does not contain duplicate ids", () => {
   const all = ids(html);
   const duplicates = all.filter((id, index) => all.indexOf(id) !== index);
   assert.deepEqual([...new Set(duplicates)], []);
+});
+
+test("user management exposes role profiles and access-aware navigation", () => {
+  assert.match(html, /id=["']newUserRole["']/);
+  for (const role of ["admin", "user", "viewer"]) {
+    assert.match(html, new RegExp(`value=["']${role}["']`));
+  }
+  assert.match(app, /applyAccessProfile/);
+  assert.match(app, /update_user_role|\/api\/users\//);
 });
 
 test("camera stream credentials are masked by default", () => {
@@ -52,6 +77,39 @@ test("multi-camera live wall and camera picker are present", () => {
   assert.match(ui, /Position \$\{index \+ 1\}/);
   assert.match(ui, /Choose a camera for position \$\{index \+ 1\}/);
   assert.match(ui, /next\[slotIndex\] = ["']["']/);
+  assert.doesNotMatch(html, /Loading cameras/);
+});
+
+test("live wall exposes kiosk, fullscreen, paging, and focus controls", () => {
+  for (const id of [
+    "wallPreviousPage",
+    "wallNextPage",
+    "wallRotation",
+    "openWallKiosk",
+    "wallFullscreen",
+    "wallExitFocus",
+  ]) {
+    assert.match(html, new RegExp(`id=["']${id}["']`));
+  }
+  for (const layout of ["1x1", "2x2", "3x3", "4x4", "1+5", "1+7"]) {
+    assert.match(html, new RegExp(`value=["']${layout.replace("+", "\\+")}["']`));
+  }
+  assert.match(ui, /requestFullscreen/);
+  assert.match(ui, /location\.pathname === ["']\/wall["']/);
+  assert.match(ui, /focusedWallCameraId/);
+  assert.match(ui, /live-wall-active/);
+});
+
+test("live wall hides native video controls and prioritizes the grid", () => {
+  const player = fs.readFileSync(path.join(root, "static", "go2rtc-player.js"), "utf8");
+  const css = fs.readFileSync(path.join(root, "static", "styles.css"), "utf8");
+  assert.match(player, /closest\(["']\.wall-tile["']\)/);
+  assert.match(css, /body\.live-wall-active \.focus-panel/);
+  assert.match(css, /body\.live-wall-active \.topbar/);
+  assert.match(ui, /data-wall-ptz=["']home["']/);
+  assert.match(ui, /data-wall-ptz=["']set_home["']/);
+  assert.match(ui, /sendWallPtz/);
+  assert.match(ui, /features\.length === 0/);
 });
 
 test("refresh explicitly restarts live players before reloading status", () => {

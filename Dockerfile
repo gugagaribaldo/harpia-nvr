@@ -21,7 +21,8 @@ RUN go mod download && go mod verify \
     && ! grep -q '^golang.org/x/crypto/openpgp' /compiled-packages.txt \
     && CGO_ENABLED=0 go build -mod=readonly -trimpath -o /go2rtc .
 COPY build/go2rtc/collect-licenses.sh /collect-licenses.sh
-RUN sh /collect-licenses.sh
+RUN sed -i 's/\r$//' /collect-licenses.sh \
+    && sh /collect-licenses.sh
 
 FROM alpine:3.24 AS ffmpeg-build
 RUN apk add --no-cache build-base curl nasm pkgconf openssl-dev \
@@ -34,7 +35,9 @@ WORKDIR /src
 COPY build/ffmpeg/configure.sh /configure.sh
 COPY build/ffmpeg/mov-seek-bounds.patch /mov-seek-bounds.patch
 COPY build/ffmpeg/test-mov-seek-bounds.sh /test-mov-seek-bounds.sh
-RUN patch -p1 < /mov-seek-bounds.patch && sh /test-mov-seek-bounds.sh
+RUN sed -i 's/\r$//' /configure.sh /test-mov-seek-bounds.sh \
+    && patch -p1 < /mov-seek-bounds.patch \
+    && sh /test-mov-seek-bounds.sh
 RUN sh /configure.sh
 
 FROM python:3.14-alpine3.24

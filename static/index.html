@@ -4,16 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Harpia NVR</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script>
       (() => {
         try {
-          const saved =
-            localStorage.getItem("harpia-nvr-theme") ||
-            localStorage.getItem("plainnvr-theme");
-          const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          document.documentElement.dataset.theme = saved || (systemDark ? "dark" : "light");
+          document.documentElement.dataset.theme = "dark";
         } catch (_error) {
-          document.documentElement.dataset.theme = "light";
+          document.documentElement.dataset.theme = "dark";
         }
       })();
     </script>
@@ -23,7 +20,7 @@
     <div class="app-shell">
       <aside class="sidebar" aria-label="Primary navigation">
         <div class="brand">
-          <div class="brand-mark" aria-hidden="true">P</div>
+          <img class="brand-mark" src="/favicon.svg" alt="" aria-hidden="true" />
           <div>
             <strong>Harpia NVR</strong>
             <span>Local NVR</span>
@@ -73,11 +70,6 @@
             <h1 id="pageTitle">Dashboard</h1>
           </div>
           <div class="top-actions">
-            <label class="theme-toggle" title="Toggle dark mode">
-              <input id="themeToggle" type="checkbox" />
-              <span class="theme-toggle-track" aria-hidden="true"></span>
-              <span id="themeLabel">Dark</span>
-            </label>
             <button id="refreshStatus" class="quiet-button" type="button">Refresh</button>
             <button id="logoutButton" class="quiet-button" type="button">Log Out</button>
           </div>
@@ -151,25 +143,30 @@
                 <label>
                   Layout
                   <select id="wallLayout">
-                    <option value="auto">Auto</option>
-                    <option value="1">1 camera</option>
-                    <option value="2">2 cameras</option>
-                    <option value="4" selected>4 cameras</option>
-                    <option value="6">6 cameras</option>
-                    <option value="9">9 cameras</option>
+                    <option value="1x1">1x1</option>
+                    <option value="2x2" selected>2x2</option>
+                    <option value="3x3">3x3</option>
+                    <option value="4x4">4x4</option>
+                    <option value="1+5">1+5</option>
+                    <option value="1+7">1+7</option>
                   </select>
                 </label>
                 <details class="camera-picker">
                   <summary>Choose cameras</summary>
                   <div id="wallCameraPicker" class="camera-picker-list"></div>
                 </details>
+                <button id="wallPreviousPage" type="button" aria-label="Previous wall page">Previous</button>
+                <span id="wallPageStatus" class="wall-page-status">1 / 1</span>
+                <button id="wallNextPage" type="button" aria-label="Next wall page">Next</button>
+                <button id="wallRotation" type="button" aria-pressed="false">Rotate</button>
+                <button id="openWallKiosk" type="button">Kiosk</button>
+                <button id="wallFullscreen" type="button">Fullscreen</button>
+                <button id="wallExitFocus" type="button" hidden>Back to wall</button>
               </div>
             </div>
 
             <section class="panel live-wall-panel">
-              <div id="liveWall" class="live-wall" data-layout="4">
-                <div class="wall-empty">Loading cameras…</div>
-              </div>
+              <div id="liveWall" class="live-wall" data-layout="2x2"></div>
             </section>
 
             <section class="panel live-panel focus-panel">
@@ -636,7 +633,7 @@
                 <div class="panel-heading">
                   <div>
                     <h2>Users</h2>
-                    <p>Accounts allowed to manage Harpia NVR</p>
+                    <p>Administrators manage the system, operators manage cameras, and viewers watch streams.</p>
                   </div>
                   <span id="usersState" class="muted"></span>
                 </div>
@@ -649,6 +646,14 @@
                   <label>
                     Password
                     <input id="newPassword" type="password" autocomplete="new-password" required />
+                  </label>
+                  <label>
+                    Role
+                    <select id="newUserRole">
+                      <option value="user">User / operator</option>
+                      <option value="viewer">Viewer</option>
+                      <option value="admin">Administrator</option>
+                    </select>
                   </label>
                   <button class="primary-button" type="submit">Add User</button>
                 </form>

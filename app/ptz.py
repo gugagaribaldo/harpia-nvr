@@ -815,6 +815,30 @@ def onvif_home_body(profile_token):
       <tptz:ProfileToken>{token}</tptz:ProfileToken>
     </tptz:GotoHomePosition>"""
 
+def onvif_set_home_body(profile_token):
+    token = html_escape(
+        profile_token, quote=True
+    )
+    return f"""<tptz:SetHomePosition>
+      <tptz:ProfileToken>{token}</tptz:ProfileToken>
+    </tptz:SetHomePosition>"""
+
+def onvif_set_preset_body(profile_token, preset_token, preset_name):
+    profile = html_escape(
+        profile_token, quote=True
+    )
+    preset = html_escape(
+        preset_token, quote=True
+    )
+    name = html_escape(
+        preset_name, quote=True
+    )
+    return f"""<tptz:SetPreset>
+      <tptz:ProfileToken>{profile}</tptz:ProfileToken>
+      <tptz:PresetName>{name}</tptz:PresetName>
+      <tptz:PresetToken>{preset}</tptz:PresetToken>
+    </tptz:SetPreset>"""
+
 
 def onvif_move_body(
     action,
@@ -911,6 +935,7 @@ def run_ptz_command(
         and action not in (
             "stop",
             "home",
+            "set_home",
             "preset",
         )
     ):
@@ -942,9 +967,9 @@ def run_ptz_command(
     )
 
     if ptz_type == "victure_dvrip":
-        if action == "preset":
+        if action in ("preset", "set_home"):
             raise ValueError(
-                "Presets are not supported "
+                "This action is not supported "
                 "by this PTZ driver."
             )
         return run_victure_dvrip(
@@ -955,9 +980,9 @@ def run_ptz_command(
         )
 
     if ptz_type == "victure_direct":
-        if action == "preset":
+        if action in ("preset", "set_home"):
             raise ValueError(
-                "Presets are not supported "
+                "This action is not supported "
                 "by this PTZ driver."
             )
         return run_victure_direct(
@@ -1078,6 +1103,26 @@ def run_ptz_command(
         body = onvif_home_body(
             profile_token
         )
+    elif action == "set_home":
+        main_preset = next(
+            (
+                preset
+                for preset in discovery.get("presets") or []
+                if str(preset.get("name") or "").strip().lower()
+                == "main"
+            ),
+            None,
+        )
+        if main_preset:
+            body = onvif_set_preset_body(
+                profile_token,
+                str(main_preset.get("token") or ""),
+                str(main_preset.get("name") or "main"),
+            )
+        else:
+            body = onvif_set_home_body(
+                profile_token
+            )
     elif action == "preset":
         preset_token = str(
             payload.get("preset_token") or ""

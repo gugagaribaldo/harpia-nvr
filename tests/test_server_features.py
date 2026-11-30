@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 from app import server
+from app.ptz import onvif_set_home_body, onvif_set_preset_body
 
 
 class RunningProcess:
@@ -192,6 +193,46 @@ assert sock.sent.endswith(b'{}')
         )
         self.assertNotIn("Timeout", continuous)
         self.assertIn("PT0.30S", pulse)
+
+    def test_onvif_set_home_body_uses_selected_profile(self):
+        body = onvif_set_home_body("profile-1")
+        self.assertIn("SetHomePosition", body)
+        self.assertIn("<tptz:ProfileToken>profile-1</tptz:ProfileToken>", body)
+
+    def test_onvif_set_preset_body_updates_named_main_preset(self):
+        body = onvif_set_preset_body("profile-1", "1", "main")
+        self.assertIn("SetPreset", body)
+        self.assertIn("<tptz:PresetToken>1</tptz:PresetToken>", body)
+        self.assertIn("<tptz:PresetName>main</tptz:PresetName>", body)
+
+    def test_onvif_set_home_sends_operation_and_reports_success(self):
+        camera = {
+            "id": "camera-1",
+            "ptz_enabled": True,
+            "ptz_type": "onvif",
+            "ptz_profile_token": "profile-1",
+            "rtsp_url": "rtsp://camera.local/live",
+            "onvif": {
+                "success": True,
+                "ptz_supported": True,
+                "selected_profile": {"token": "profile-1"},
+                "services": {"ptz": "http://camera.local/onvif/ptz"},
+                "features": ["pt", "home"],
+            },
+        }
+        posts = []
+        with mock.patch.object(
+            server,
+            "onvif_soap_post",
+            side_effect=lambda url, body, **kwargs: posts.append(body),
+        ), mock.patch.object(
+            server,
+            "onvif_allowed_endpoint_hosts",
+            return_value={"camera.local"},
+        ):
+            result = server.run_ptz_command(camera, {"action": "set_home"})
+        self.assertTrue(result["ok"])
+        self.assertIn("SetHomePosition", posts[0])
 
     def test_go2rtc_restream_skips_separate_audio_source(self):
         manager = server.Go2RTCManager()

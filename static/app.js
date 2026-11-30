@@ -6,6 +6,7 @@ const state = {
   settings: { home_assistant_enabled: false, reduce_storage_writes: true, auto_delete_old_recordings: true, log_level: "info" },
   users: [],
   username: "",
+  role: "admin",
   coverage: {},
   disk: {},
   events: [],
@@ -39,35 +40,8 @@ const victureDirectActions = new Set([
 const zoomActions = new Set(["zoom_in", "zoom_out", "stop"]);
 
 const $ = (id) => document.getElementById(id);
-const themeStorageKey = "harpia-nvr-theme";
-const legacyThemeStorageKey = "plainnvr-theme";
-
-function preferredTheme() {
-  try {
-    const saved =
-      localStorage.getItem(themeStorageKey) ||
-      localStorage.getItem(legacyThemeStorageKey);
-    if (saved === "dark" || saved === "light") return saved;
-  } catch (_error) {
-    return "light";
-  }
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
-function applyTheme(theme) {
-  const nextTheme = theme === "dark" ? "dark" : "light";
-  document.documentElement.dataset.theme = nextTheme;
-  $("themeToggle").checked = nextTheme === "dark";
-  $("themeLabel").textContent = nextTheme === "dark" ? "Dark" : "Light";
-}
-
-function saveTheme(theme) {
-  try {
-    localStorage.setItem(themeStorageKey, theme);
-  } catch (_error) {
-    // Theme persistence is nice to have, not required for the app to work.
-  }
-  applyTheme(theme);
+function applyTheme() {
+  document.documentElement.dataset.theme = "dark";
 }
 
 function today() {
@@ -783,10 +757,36 @@ function renderUsers() {
     row.innerHTML = `
       <div>
         <strong>${escapeHtml(user.username)}</strong>
-        <span>${isCurrent ? "current user" : `created ${formatTime(user.created_at)}`}</span>
+        <span>${isCurrent ? "current user · " : `created ${formatTime(user.created_at)} · `}<strong>${escapeHtml(user.role)}</strong></span>
       </div>
-      <button class="danger" type="button" ${isCurrent ? "disabled" : ""}>Delete</button>
+      <div class="user-actions">
+        <label>
+          <span class="sr-only">Role for ${escapeHtml(user.username)}</span>
+          <select class="user-role-select" aria-label="Role for ${escapeHtml(user.username)}">
+            <option value="admin">Administrator</option>
+            <option value="user">User / operator</option>
+            <option value="viewer">Viewer</option>
+          </select>
+        </label>
+        <button class="danger" type="button" ${isCurrent ? "disabled" : ""}>Delete</button>
+      </div>
     `;
+    const roleSelect = row.querySelector(".user-role-select");
+    roleSelect.value = user.role || "admin";
+    roleSelect.addEventListener("change", async () => {
+      $("usersState").textContent = "Updating...";
+      try {
+        await api(`/api/users/${encodeURIComponent(user.username)}`, {
+          method: "PUT",
+          body: JSON.stringify({ role: roleSelect.value }),
+        });
+        $("usersState").textContent = "Updated";
+        await loadStatus();
+      } catch (error) {
+        roleSelect.value = user.role;
+        $("usersState").textContent = error.message;
+      }
+    });
     row.querySelector("button").addEventListener("click", async () => {
       if (!window.confirm(`Delete user ${user.username}?`)) return;
       await api(`/api/users/${encodeURIComponent(user.username)}`, { method: "DELETE" });
@@ -802,6 +802,20 @@ function renderSettings() {
   $("reduceStorageWrites").checked = state.settings.reduce_storage_writes !== false;
   $("autoDeleteOldRecordings").checked = state.settings.auto_delete_old_recordings !== false;
   $("logLevel").value = String(state.settings.log_level || "info").toLowerCase();
+}
+
+function applyAccessProfile() {
+  const role = state.role || "viewer";
+  document.body.dataset.userRole = role;
+  document.querySelectorAll("[data-page-target]").forEach((button) => {
+    const page = button.dataset.pageTarget;
+    button.hidden =
+      (role === "viewer" && page !== "live")
+      || (role === "user" && page === "settings");
+  });
+  if (role === "viewer" && window.plainNvrUi) {
+    window.plainNvrUi.navigate("live", { updateHash: true });
+  }
 }
 
 function updateDiskLine(disk) {
@@ -820,6 +834,7 @@ async function loadStatus() {
   state.settings = data.settings || { home_assistant_enabled: false, reduce_storage_writes: true, auto_delete_old_recordings: true, log_level: "info" };
   state.users = data.users || [];
   state.username = data.username || "";
+  state.role = data.role || "viewer";
   state.streamToken = data.stream_token || "";
   state.disk = data.disk || {};
   state.events = data.events || [];
@@ -831,6 +846,7 @@ async function loadStatus() {
   renderEvents(data.events);
   renderSettings();
   renderUsers();
+  applyAccessProfile();
   syncLiveHealth();
   window.plainNvrUi?.render?.();
 }
@@ -1024,6 +1040,7 @@ async function saveUser(event) {
       body: JSON.stringify({
         username: $("newUsername").value.trim(),
         password: $("newPassword").value,
+        role: $("newUserRole").value,
       }),
     });
     $("newUsername").value = "";
@@ -1387,10 +1404,7 @@ function escapeHtml(value) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  applyTheme(preferredTheme());
-  $("themeToggle").addEventListener("change", (event) => {
-    saveTheme(event.target.checked ? "dark" : "light");
-  });
+  applyTheme();
   $("playbackDate").value = today();
   $("cameraForm").addEventListener("submit", saveCamera);
   $("cameraForm").addEventListener("invalid", maskRtspUrl, true);

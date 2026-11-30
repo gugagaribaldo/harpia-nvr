@@ -7,11 +7,60 @@ import unittest
 from unittest.mock import patch, Mock
 from urllib.parse import urlparse
 
-from app import server
+from app import http_api, server
 from test_live_streaming import CapturedHandler
 
 
 class RequestSafetyTests(unittest.TestCase):
+    def test_role_permissions_are_enforced_at_request_boundary(self):
+        for role, method, path, allowed in [
+            ("viewer", "GET", "/api/status", True),
+            ("viewer", "GET", "/api/cameras", True),
+            ("viewer", "GET", "/api/coverage", False),
+            ("viewer", "GET", "/api/cameras/abc/tapo/state", False),
+            ("viewer", "POST", "/api/cameras/abc/ptz", False),
+            ("user", "POST", "/api/cameras/abc/ptz", True),
+            ("user", "PUT", "/api/settings", False),
+            ("admin", "PUT", "/api/settings", True),
+            ("admin", "PUT", "/api/users/operator", True),
+        ]:
+            with self.subTest(role=role, method=method, path=path):
+                handler = CapturedHandler()
+                handler.command = method
+                with patch.object(
+                    handler, "auth_user", return_value="test"
+                ), patch.object(
+                    handler, "auth_role", return_value=role
+                ):
+                    self.assertEqual(
+                        handler.ensure_authorized(urlparse(path)),
+                        allowed,
+                    )
+
+    def test_viewer_camera_payload_excludes_secrets_and_controls(self):
+        camera = http_api.viewer_camera(
+            {
+                "id": "abc",
+                "name": "Front",
+                "enabled": True,
+                "view_rotation": 90,
+                "rtsp_url": "rtsp://user:secret@camera/live",
+                "ptz_enabled": True,
+                "tapo_enabled": True,
+            }
+        )
+        self.assertEqual(
+            camera,
+            {
+                "id": "abc",
+                "name": "Front",
+                "enabled": True,
+                "view_rotation": 90,
+                "ptz_enabled": False,
+                "tapo_enabled": False,
+            },
+        )
+
     def test_app_auth_requires_the_dedicated_bearer_token(self):
         with patch.object(server, "APP_TOKEN", "app-secret"):
             self.assertTrue(
@@ -98,6 +147,26 @@ class RequestSafetyTests(unittest.TestCase):
         handler.send_error_json(401, 'Authentication required')
         self.assertEqual(handler.wfile.getvalue(), b'')
 
+    def test_wall_route_serves_the_spa_shell(self):
+        with tempfile.TemporaryDirectory() as directory:
+            static_dir = Path(directory)
+            (static_dir / "index.html").write_text(
+                "<html>wall</html>",
+                encoding="utf-8",
+            )
+            handler = CapturedHandler()
+            with patch.object(server, "STATIC_DIR", static_dir):
+                handler.serve_static(urlparse("/wall?kiosk=1").path)
+            self.assertEqual(handler.status, 200)
+            self.assertEqual(
+                handler.wfile.getvalue(),
+                b"<html>wall</html>",
+            )
+
+    def test_favicon_is_public(self):
+        handler = CapturedHandler()
+        self.assertTrue(handler.is_public_path(urlparse("/favicon.svg")))
+
     def test_proxy_rejects_management_arbitrary_sources_and_duplicate_sources(self):
         for path in ['/go2rtc/api/config', '/go2rtc/api/streams', '/go2rtc/api/ws?src=exec:foo', '/go2rtc/api/ws?src=plainnvr_abc&src=exec:foo', '/go2rtc/api/ws?src=plainnvr_abc&dst=foo']:
             handler = CapturedHandler({'Upgrade': 'websocket'})
@@ -154,6 +223,49 @@ class RequestSafetyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'already exists'):
                 server.create_user('second', 'second-password-123', initial_setup=True)
             self.assertEqual(len(server.list_users()), 1)
+
+    def test_user_roles_and_last_admin_protection(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            server, "DATA_DIR", Path(directory)
+        ), patch.object(
+            server, "DB_PATH", Path(directory) / "test.sqlite3"
+        ), patch.object(server, "BOOTSTRAP_PASSWORD", ""):
+            server.init_db()
+            server.create_user(
+                "admin",
+                "admin-password-123",
+                initial_setup=True,
+            )
+            server.create_user(
+                "operator",
+                "operator-password-123",
+                role="user",
+            )
+            server.create_user(
+                "watcher",
+                "watcher-password-123",
+                role="viewer",
+            )
+            self.assertEqual(
+                {
+                    row["username"]: row["role"]
+                    for row in server.list_users()
+                },
+                {
+                    "admin": "admin",
+                    "operator": "user",
+                    "watcher": "viewer",
+                },
+            )
+            with self.assertRaisesRegex(
+                ValueError, "administrator"
+            ):
+                server.update_user_role("admin", "user")
+            server.update_user_role("operator", "viewer")
+            self.assertEqual(
+                server.get_user_role("operator"),
+                "viewer",
+            )
 
     def test_bootstrap_credentials_create_a_working_admin(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(

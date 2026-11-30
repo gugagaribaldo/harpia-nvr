@@ -13,6 +13,10 @@ recorder for RTSP cameras. It provides a web interface for camera setup,
 continuous or scheduled recording, retention cleanup, live monitoring,
 recording playback, ONVIF discovery, and PTZ control.
 
+Current release: **1.0.0**. See the
+[release notes](docs/RELEASE-1.0.0.md) for camera wall, kiosk, PTZ, theme, and
+role-based access highlights.
+
 ## License and attribution
 
 Harpia NVR originated as a fork of
@@ -163,8 +167,23 @@ NVR_STATIC_DIR="$PWD/static" \
 python3 app/server.py
 ```
 
-Additional accounts can be created from the **Users** panel. All accounts
-currently have full Harpia NVR access.
+Additional accounts can be created from the **Users** panel with one of three
+profiles:
+
+- **Administrator:** full access, including users, settings, cameras, and
+  recordings.
+- **User / operator:** manages cameras, PTZ, recorders, and playback, but cannot
+  change users or server settings.
+- **Viewer:** read-only access to live cameras. Camera URLs,
+  credentials, diagnostics, and PTZ controls are not exposed.
+
+Existing accounts are migrated to Administrator, preserving access after an
+upgrade. Harpia NVR always requires at least one administrator account.
+
+**Português (pt-BR):** administradores têm acesso total; usuários operacionais
+podem trabalhar com câmeras, PTZ, gravação e reprodução; visualizadores recebem
+acesso somente de leitura às câmeras ao vivo, sem credenciais, configuração
+ou controles. Contas existentes permanecem como administradores após a migração.
 
 ## TrueNAS
 
@@ -191,6 +210,35 @@ and snapshot endpoints.
 Harpia NVR checks for fresh media output rather than only checking whether a
 process exists. A stalled go2rtc restream, recorder, or viewer is restarted
 instead of leaving a frozen final frame.
+
+### Camera wall and kiosk mode
+
+**Português (pt-BR):** a visualização ao vivo inclui mural em 1x1, 2x2, 3x3,
+4x4, 1+5 e 1+7. Layout e ordem das câmeras são salvos no navegador; quando há
+mais câmeras que células, o mural oferece paginação e rotação opcional. Clique
+em uma célula para ampliá-la e pressione **Esc** para voltar à grade. O botão
+**Fullscreen** usa a Fullscreen API, inclusive a saída nativa com **Esc**.
+
+Para um monitor dedicado, abra `/wall?kiosk=1`. Essa URL mantém somente o mural
+e os controles aparecem quando o mouse passa sobre o topo. Na primeira interação,
+use **Fullscreen**; navegadores não permitem solicitar fullscreen
+automaticamente sem uma ação do usuário. O modo kiosk paginará automaticamente
+quando necessário e reinicia jogadores que perderem o avanço do vídeo. Para um
+kiosk real sem interface do navegador, inicie o Chrome ou Edge nessa URL em
+modo aplicativo/kiosk e associe-o a um perfil dedicado.
+
+**English:** Live View includes 1x1, 2x2, 3x3, 4x4, 1+5, and 1+7 camera walls.
+The browser persists the layout and camera order. When cameras exceed the
+available cells, the wall supports paging and optional automatic rotation.
+Click a tile to expand that camera, then press **Esc** to return to the grid.
+The **Fullscreen** button uses the Fullscreen API and native **Esc** exit.
+
+For a dedicated display, open `/wall?kiosk=1`. The route keeps only the wall;
+controls appear when the pointer moves over the top. After opening it, press
+**Fullscreen** because browsers require a user gesture before entering
+fullscreen. Kiosk mode advances pages automatically and restarts wall players
+whose video stops progressing. For a browser-free kiosk experience, launch
+Chrome or Edge in app/kiosk mode with this URL and a dedicated profile.
 
 ### Live Stream Tuning
 
