@@ -21,6 +21,13 @@ test("redesigned shell has distinct primary views", () => {
   }
 });
 
+test("web pages use the Harpia icon as favicon", () => {
+  const login = fs.readFileSync(path.join(root, "static", "login.html"), "utf8");
+  assert.match(html, /rel=["']icon["'][^>]+href=["']\/favicon\.svg["']/);
+  assert.match(login, /rel=["']icon["'][^>]+href=["']\/favicon\.svg["']/);
+  assert.ok(fs.existsSync(path.join(root, "static", "favicon.svg")));
+});
+
 test("index keeps every DOM id used by the existing app controller", () => {
   const htmlIds = new Set(ids(html));
   const appIds = [

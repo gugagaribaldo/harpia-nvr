@@ -162,6 +162,7 @@ class NvrHandler(SimpleHTTPRequestHandler):
             "/login.html",
             "/styles.css",
             "/favicon.ico",
+            "/favicon.svg",
             "/api/health",
             "/api/auth/state",
             "/api/auth/login",

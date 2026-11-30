@@ -114,6 +114,10 @@ class RequestSafetyTests(unittest.TestCase):
                 b"<html>wall</html>",
             )
 
+    def test_favicon_is_public(self):
+        handler = CapturedHandler()
+        self.assertTrue(handler.is_public_path(urlparse("/favicon.svg")))
+
     def test_proxy_rejects_management_arbitrary_sources_and_duplicate_sources(self):
         for path in ['/go2rtc/api/config', '/go2rtc/api/streams', '/go2rtc/api/ws?src=exec:foo', '/go2rtc/api/ws?src=plainnvr_abc&src=exec:foo', '/go2rtc/api/ws?src=plainnvr_abc&dst=foo']:
             handler = CapturedHandler({'Upgrade': 'websocket'})
