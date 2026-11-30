@@ -8,13 +8,9 @@
     <script>
       (() => {
         try {
-          const saved =
-            localStorage.getItem("harpia-nvr-theme") ||
-            localStorage.getItem("plainnvr-theme");
-          const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          document.documentElement.dataset.theme = saved || (systemDark ? "dark" : "light");
+          document.documentElement.dataset.theme = "dark";
         } catch (_error) {
-          document.documentElement.dataset.theme = "light";
+          document.documentElement.dataset.theme = "dark";
         }
       })();
     </script>

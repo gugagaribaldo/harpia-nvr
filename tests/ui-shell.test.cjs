@@ -28,6 +28,14 @@ test("web pages use the Harpia icon as favicon", () => {
   assert.ok(fs.existsSync(path.join(root, "static", "favicon.svg")));
 });
 
+test("web shell uses the fixed dark blue steel theme", () => {
+  const css = fs.readFileSync(path.join(root, "static", "styles.css"), "utf8");
+  assert.match(css, /--bg:\s*#0b1118/);
+  assert.match(css, /--accent:\s*#5c8fc2/);
+  assert.doesNotMatch(html, /id=["']themeToggle["']/);
+  assert.match(html, /dataset\.theme\s*=\s*["']dark["']/);
+});
+
 test("index keeps every DOM id used by the existing app controller", () => {
   const htmlIds = new Set(ids(html));
   const appIds = [

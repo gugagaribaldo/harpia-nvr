@@ -8,13 +8,9 @@
     <script>
       (() => {
         try {
-          const saved =
-            localStorage.getItem("harpia-nvr-theme") ||
-            localStorage.getItem("plainnvr-theme");
-          const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          document.documentElement.dataset.theme = saved || (systemDark ? "dark" : "light");
+          document.documentElement.dataset.theme = "dark";
         } catch (_error) {
-          document.documentElement.dataset.theme = "light";
+          document.documentElement.dataset.theme = "dark";
         }
       })();
     </script>
@@ -74,11 +70,6 @@
             <h1 id="pageTitle">Dashboard</h1>
           </div>
           <div class="top-actions">
-            <label class="theme-toggle" title="Toggle dark mode">
-              <input id="themeToggle" type="checkbox" />
-              <span class="theme-toggle-track" aria-hidden="true"></span>
-              <span id="themeLabel">Dark</span>
-            </label>
             <button id="refreshStatus" class="quiet-button" type="button">Refresh</button>
             <button id="logoutButton" class="quiet-button" type="button">Log Out</button>
           </div>

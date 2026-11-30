@@ -39,35 +39,8 @@ const victureDirectActions = new Set([
 const zoomActions = new Set(["zoom_in", "zoom_out", "stop"]);
 
 const $ = (id) => document.getElementById(id);
-const themeStorageKey = "harpia-nvr-theme";
-const legacyThemeStorageKey = "plainnvr-theme";
-
-function preferredTheme() {
-  try {
-    const saved =
-      localStorage.getItem(themeStorageKey) ||
-      localStorage.getItem(legacyThemeStorageKey);
-    if (saved === "dark" || saved === "light") return saved;
-  } catch (_error) {
-    return "light";
-  }
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
-function applyTheme(theme) {
-  const nextTheme = theme === "dark" ? "dark" : "light";
-  document.documentElement.dataset.theme = nextTheme;
-  $("themeToggle").checked = nextTheme === "dark";
-  $("themeLabel").textContent = nextTheme === "dark" ? "Dark" : "Light";
-}
-
-function saveTheme(theme) {
-  try {
-    localStorage.setItem(themeStorageKey, theme);
-  } catch (_error) {
-    // Theme persistence is nice to have, not required for the app to work.
-  }
-  applyTheme(theme);
+function applyTheme() {
+  document.documentElement.dataset.theme = "dark";
 }
 
 function today() {
@@ -1387,10 +1360,7 @@ function escapeHtml(value) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  applyTheme(preferredTheme());
-  $("themeToggle").addEventListener("change", (event) => {
-    saveTheme(event.target.checked ? "dark" : "light");
-  });
+  applyTheme();
   $("playbackDate").value = today();
   $("cameraForm").addEventListener("submit", saveCamera);
   $("cameraForm").addEventListener("invalid", maskRtspUrl, true);
