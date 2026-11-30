@@ -13,6 +13,10 @@ recorder for RTSP cameras. It provides a web interface for camera setup,
 continuous or scheduled recording, retention cleanup, live monitoring,
 recording playback, ONVIF discovery, and PTZ control.
 
+Current release: **1.0.0**. See the
+[release notes](docs/RELEASE-1.0.0.md) for camera wall, kiosk, PTZ, theme, and
+role-based access highlights.
+
 ## License and attribution
 
 Harpia NVR originated as a fork of
