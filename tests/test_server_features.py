@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 from app import server
-from app.ptz import onvif_set_home_body
+from app.ptz import onvif_set_home_body, onvif_set_preset_body
 
 
 class RunningProcess:
@@ -198,6 +198,12 @@ assert sock.sent.endswith(b'{}')
         body = onvif_set_home_body("profile-1")
         self.assertIn("SetHomePosition", body)
         self.assertIn("<tptz:ProfileToken>profile-1</tptz:ProfileToken>", body)
+
+    def test_onvif_set_preset_body_updates_named_main_preset(self):
+        body = onvif_set_preset_body("profile-1", "1", "main")
+        self.assertIn("SetPreset", body)
+        self.assertIn("<tptz:PresetToken>1</tptz:PresetToken>", body)
+        self.assertIn("<tptz:PresetName>main</tptz:PresetName>", body)
 
     def test_onvif_set_home_sends_operation_and_reports_success(self):
         camera = {

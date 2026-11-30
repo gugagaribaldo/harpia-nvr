@@ -431,7 +431,9 @@
     if (!cameraHasPtzFeature(camera, "pt")) return "";
     const home = cameraHasPtzFeature(camera, "home")
       ? '<button type="button" data-wall-ptz="home" title="Go to home position" aria-label="Go to home position">⌂</button>'
-      : "";
+      : wallMainPreset(camera)
+        ? '<button type="button" data-wall-ptz="preset" title="Go to main position" aria-label="Go to main position">⌂</button>'
+        : "";
     const saveHome = camera.ptz_type === "onvif"
       ? '<button type="button" data-wall-ptz="set_home" title="Save current position as home" aria-label="Save current position as home">★</button>'
       : "";
@@ -472,11 +474,26 @@
         button.addEventListener("lostpointercapture", stop);
         return;
       }
-      button.addEventListener("click", () => sendWallPtz(camera, action));
+      button.addEventListener("click", () => {
+        sendWallPtz(
+          camera,
+          action,
+          false,
+          action === "preset"
+            ? wallMainPreset(camera)?.token
+            : "",
+        );
+      });
     });
   }
 
-  async function sendWallPtz(camera, action, continuous = false) {
+  function wallMainPreset(camera) {
+    return (camera.ptz_presets || []).find(
+      (preset) => String(preset.name || "").trim().toLowerCase() === "main",
+    );
+  }
+
+  async function sendWallPtz(camera, action, continuous = false, presetToken = "") {
     try {
       const result = await api(`/api/cameras/${camera.id}/ptz`, {
         method: "POST",
@@ -485,8 +502,17 @@
           speed: camera.ptz_speed || 0.55,
           duration_ms: ["home", "set_home", "stop"].includes(action) ? 0 : 300,
           continuous,
+          ...(presetToken ? { preset_token: presetToken } : {}),
         }),
       });
+      showWallPtzStatus(
+        camera,
+        action === "set_home"
+          ? "Main position saved"
+          : action === "preset" || action === "home"
+            ? "Main position restored"
+            : "Moving",
+      );
       if (action === "set_home" && result.ok) {
         camera.ptz_features = [
           ...(camera.ptz_features || []),
@@ -503,21 +529,36 @@
           home.title = "Go to home position";
           home.setAttribute("aria-label", "Go to home position");
           home.textContent = "⌂";
-          home.addEventListener("click", () => sendWallPtz(camera, "home"));
+          home.dataset.wallPtz = wallMainPreset(camera) ? "preset" : "home";
+          home.addEventListener("click", () => sendWallPtz(
+            camera,
+            home.dataset.wallPtz,
+            false,
+            wallMainPreset(camera)?.token || "",
+          ));
           actions.prepend(home);
         }
       }
     } catch (error) {
-      const tile = el("liveWall")?.querySelector(`[data-camera-id="${camera.id}"]`);
-      const empty = tile?.querySelector(".wall-tile-empty");
-      if (empty) {
-        empty.hidden = false;
-        empty.textContent = error.message;
-        setTimeout(() => {
-          empty.hidden = Boolean(tile?.querySelector("harpia-nvr-live-player")?.ready);
-        }, 3000);
-      }
+      showWallPtzStatus(camera, error.message, true);
     }
+  }
+
+  function showWallPtzStatus(camera, message, error = false) {
+    const tile = el("liveWall")?.querySelector(
+      `[data-camera-id="${camera.id}"]`,
+    );
+    if (!tile) return;
+    let status = tile.querySelector(".wall-ptz-status");
+    if (!status) {
+      status = document.createElement("span");
+      status.className = "wall-ptz-status";
+      tile.appendChild(status);
+    }
+    status.textContent = message;
+    status.classList.toggle("error", error);
+    clearTimeout(status.hideTimer);
+    status.hideTimer = setTimeout(() => status.remove(), 2500);
   }
 
   function syncWallTile(tile, camera) {
