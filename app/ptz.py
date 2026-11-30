@@ -815,6 +815,14 @@ def onvif_home_body(profile_token):
       <tptz:ProfileToken>{token}</tptz:ProfileToken>
     </tptz:GotoHomePosition>"""
 
+def onvif_set_home_body(profile_token):
+    token = html_escape(
+        profile_token, quote=True
+    )
+    return f"""<tptz:SetHomePosition>
+      <tptz:ProfileToken>{token}</tptz:ProfileToken>
+    </tptz:SetHomePosition>"""
+
 
 def onvif_move_body(
     action,
@@ -911,6 +919,7 @@ def run_ptz_command(
         and action not in (
             "stop",
             "home",
+            "set_home",
             "preset",
         )
     ):
@@ -942,9 +951,9 @@ def run_ptz_command(
     )
 
     if ptz_type == "victure_dvrip":
-        if action == "preset":
+        if action in ("preset", "set_home"):
             raise ValueError(
-                "Presets are not supported "
+                "This action is not supported "
                 "by this PTZ driver."
             )
         return run_victure_dvrip(
@@ -955,9 +964,9 @@ def run_ptz_command(
         )
 
     if ptz_type == "victure_direct":
-        if action == "preset":
+        if action in ("preset", "set_home"):
             raise ValueError(
-                "Presets are not supported "
+                "This action is not supported "
                 "by this PTZ driver."
             )
         return run_victure_direct(
@@ -1076,6 +1085,10 @@ def run_ptz_command(
         )
     elif action == "home":
         body = onvif_home_body(
+            profile_token
+        )
+    elif action == "set_home":
+        body = onvif_set_home_body(
             profile_token
         )
     elif action == "preset":

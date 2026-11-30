@@ -364,6 +364,7 @@
         <strong>${escapeHtml(camera.name)}</strong>
         <span class="wall-tile-state">connecting</span>
       </div>
+      ${wallPtzControls(camera)}
       <div class="wall-tile-actions">
         <button type="button" data-focus>Expand</button>
       </div>
@@ -389,6 +390,7 @@
     }
 
     const player = tile.querySelector("harpia-nvr-live-player");
+    bindWallPtzControls(tile, camera);
     player.addEventListener("harpia-nvr-stream-state", (event) => {
       const label = tile.querySelector(".wall-tile-state");
       const empty = tile.querySelector(".wall-tile-empty");
@@ -414,6 +416,108 @@
     });
 
     return tile;
+  }
+
+  function cameraHasPtzFeature(camera, feature) {
+    if (!camera?.ptz_enabled || camera.ptz_type === "none") return false;
+    const features = Array.isArray(camera.ptz_features)
+      ? camera.ptz_features
+      : [];
+    return features.includes(feature)
+      || (features.length === 0 && (feature === "pt" || feature === "home"));
+  }
+
+  function wallPtzControls(camera) {
+    if (!cameraHasPtzFeature(camera, "pt")) return "";
+    const home = cameraHasPtzFeature(camera, "home")
+      ? '<button type="button" data-wall-ptz="home" title="Go to home position" aria-label="Go to home position">⌂</button>'
+      : "";
+    const saveHome = camera.ptz_type === "onvif"
+      ? '<button type="button" data-wall-ptz="set_home" title="Save current position as home" aria-label="Save current position as home">★</button>'
+      : "";
+    return `
+      <div class="wall-ptz">
+        <button type="button" data-wall-ptz="up" title="Move up" aria-label="Move up">▲</button>
+        <button type="button" data-wall-ptz="left" title="Move left" aria-label="Move left">◀</button>
+        <span class="wall-ptz-center"></span>
+        <button type="button" data-wall-ptz="right" title="Move right" aria-label="Move right">▶</button>
+        <button type="button" data-wall-ptz="down" title="Move down" aria-label="Move down">▼</button>
+        <div class="wall-ptz-actions">${home}${saveHome}</div>
+      </div>
+    `;
+  }
+
+  function bindWallPtzControls(tile, camera) {
+    const controls = tile.querySelector(".wall-ptz");
+    if (!controls) return;
+    controls.addEventListener("click", (event) => event.stopPropagation());
+    controls.querySelectorAll("[data-wall-ptz]").forEach((button) => {
+      const action = button.dataset.wallPtz;
+      if (["up", "down", "left", "right"].includes(action)
+          && camera.ptz_type === "onvif") {
+        button.addEventListener("pointerdown", (event) => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          button.setPointerCapture?.(event.pointerId);
+          button.dataset.holding = "true";
+          sendWallPtz(camera, action, true);
+        });
+        const stop = () => {
+          if (button.dataset.holding !== "true") return;
+          button.dataset.holding = "";
+          sendWallPtz(camera, "stop");
+        };
+        button.addEventListener("pointerup", stop);
+        button.addEventListener("pointercancel", stop);
+        button.addEventListener("lostpointercapture", stop);
+        return;
+      }
+      button.addEventListener("click", () => sendWallPtz(camera, action));
+    });
+  }
+
+  async function sendWallPtz(camera, action, continuous = false) {
+    try {
+      const result = await api(`/api/cameras/${camera.id}/ptz`, {
+        method: "POST",
+        body: JSON.stringify({
+          action,
+          speed: camera.ptz_speed || 0.55,
+          duration_ms: ["home", "set_home", "stop"].includes(action) ? 0 : 300,
+          continuous,
+        }),
+      });
+      if (action === "set_home" && result.ok) {
+        camera.ptz_features = [
+          ...(camera.ptz_features || []),
+          ...(["home"].filter((feature) => !(camera.ptz_features || []).includes(feature))),
+        ];
+        const tile = el("liveWall")?.querySelector(
+          `[data-camera-id="${camera.id}"]`,
+        );
+        const actions = tile?.querySelector(".wall-ptz-actions");
+        if (actions && !actions.querySelector('[data-wall-ptz="home"]')) {
+          const home = document.createElement("button");
+          home.type = "button";
+          home.dataset.wallPtz = "home";
+          home.title = "Go to home position";
+          home.setAttribute("aria-label", "Go to home position");
+          home.textContent = "⌂";
+          home.addEventListener("click", () => sendWallPtz(camera, "home"));
+          actions.prepend(home);
+        }
+      }
+    } catch (error) {
+      const tile = el("liveWall")?.querySelector(`[data-camera-id="${camera.id}"]`);
+      const empty = tile?.querySelector(".wall-tile-empty");
+      if (empty) {
+        empty.hidden = false;
+        empty.textContent = error.message;
+        setTimeout(() => {
+          empty.hidden = Boolean(tile?.querySelector("harpia-nvr-live-player")?.ready);
+        }, 3000);
+      }
+    }
   }
 
   function syncWallTile(tile, camera) {

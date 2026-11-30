@@ -868,6 +868,73 @@ small,
   backdrop-filter: blur(8px);
 }
 
+.wall-ptz {
+  position: absolute;
+  z-index: 7;
+  bottom: 12px;
+  left: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, 30px);
+  grid-template-rows: repeat(3, 30px);
+  gap: 3px;
+  opacity: 0;
+  transform: translateY(5px);
+  transition: opacity 140ms ease, transform 140ms ease;
+  pointer-events: none;
+}
+
+.wall-tile:hover .wall-ptz,
+.wall-tile:focus-within .wall-ptz {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.wall-ptz button {
+  display: grid;
+  min-width: 30px;
+  min-height: 30px;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-color: rgba(133, 164, 194, 0.5);
+  border-radius: 7px;
+  padding: 0;
+  color: #fff;
+  background: rgba(7, 13, 20, 0.82);
+  font-size: 12px;
+  line-height: 1;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(10px);
+}
+
+.wall-ptz button:hover {
+  border-color: var(--accent);
+  background: rgba(38, 70, 99, 0.92);
+}
+
+.wall-ptz [data-wall-ptz="up"] { grid-column: 2; grid-row: 1; }
+.wall-ptz [data-wall-ptz="left"] { grid-column: 1; grid-row: 2; }
+.wall-ptz-center { grid-column: 2; grid-row: 2; }
+.wall-ptz [data-wall-ptz="right"] { grid-column: 3; grid-row: 2; }
+.wall-ptz [data-wall-ptz="down"] { grid-column: 2; grid-row: 3; }
+
+.wall-ptz-actions {
+  position: absolute;
+  bottom: 0;
+  left: 102px;
+  display: flex;
+  gap: 4px;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .wall-ptz {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}
+
 .wall-tile-empty,
 .wall-empty {
   position: absolute;

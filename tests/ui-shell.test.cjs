@@ -97,6 +97,10 @@ test("live wall hides native video controls and prioritizes the grid", () => {
   assert.match(player, /closest\(["']\.wall-tile["']\)/);
   assert.match(css, /body\.live-wall-active \.focus-panel/);
   assert.match(css, /body\.live-wall-active \.topbar/);
+  assert.match(ui, /data-wall-ptz=["']home["']/);
+  assert.match(ui, /data-wall-ptz=["']set_home["']/);
+  assert.match(ui, /sendWallPtz/);
+  assert.match(ui, /features\.length === 0/);
 });
 
 test("refresh explicitly restarts live players before reloading status", () => {
