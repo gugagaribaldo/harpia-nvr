@@ -1,6 +1,36 @@
-# PlainNVR
+# Harpia NVR
 
-PlainNVR is a self-hosted network video recorder for RTSP cameras. It provides
+![Harpia NVR](assets/brand/harpia-nvr-icon.svg)
+
+**Português (pt-BR):** Harpia NVR é um gravador de vídeo em rede (NVR)
+gratuito e de código aberto, feito no Brasil, para câmeras RTSP. Oferece
+interface web para cadastro de câmeras, gravação contínua ou agendada,
+retenção, visualização ao vivo, reprodução de gravações, descoberta ONVIF e
+controle PTZ. O projeto é licenciado sob a AGPLv3 (ou posterior).
+
+**English:** Harpia NVR is a free, open-source, Brazilian-made network video
+recorder for RTSP cameras. It provides a web interface for camera setup,
+continuous or scheduled recording, retention cleanup, live monitoring,
+recording playback, ONVIF discovery, and PTZ control.
+
+## Attribution and license
+
+Harpia NVR is a fork of [PlainNVR](https://github.com/endless1233214/plainnvr)
+by endless1233214. It is distributed under the GNU Affero General Public
+License v3.0 or later (see [LICENSE](LICENSE)); versions of the original up to
+0.1.1 were MIT licensed. Original copyright notices, `SOURCE_NOTICE.txt` and
+`THIRD_PARTY_NOTICES.md` are preserved. As required by AGPLv3, the source code
+of this modified version, including all modifications, is available in this
+repository: <https://github.com/gugagaribaldo/harpia-nvr>. This project is not
+affiliated with or endorsed by the PlainNVR author, and the PlainNVR name and
+logo are not used here.
+
+Compatibility note: some internal identifiers (session cookie, stream names,
+database file name, browser storage keys, the `plainnvr-tapoctl` helper path,
+and mobile app folder/package names) still use the original `plainnvr` prefix so
+existing installations keep working.
+
+Harpia NVR is a self-hosted network video recorder for RTSP cameras. It provides
 a web interface for camera setup, continuous or scheduled recording, retention
 cleanup, live monitoring, recording playback, ONVIF discovery, and PTZ control.
 
@@ -21,29 +51,26 @@ Home Assistant, and the bundled go2rtc live-view layer.
 - Native SwiftUI companion app for iPhone
 - Recorder, go2rtc, and frozen-stream health monitoring
 
-> PlainNVR is free and open source. If it has been useful to you, you can
-> [support continued development on Buy Me a Coffee](https://buymeacoffee.com/endlessdev). ☕
-
 ## Quick Start With Docker
 
 Docker Engine and the Docker Compose plugin are the recommended installation
 method.
 
 ```bash
-git clone https://github.com/endless1233214/plainnvr.git
-cd plainnvr
+git clone https://github.com/gugagaribaldo/harpia-nvr.git
+cd harpia-nvr
 docker compose up --build -d
 ```
 
 Open `http://localhost:8787`. The first visit opens account setup. Create the
 local administrator account with a password of at least 12 characters.
 
-PlainNVR serves plain HTTP by default. Include the full `http://` address when
+Harpia NVR serves plain HTTP by default. Include the full `http://` address when
 opening it from another computer, for example `http://192.168.1.50:8787`.
 If Brave or Chrome shows `ERR_SSL_PROTOCOL_ERROR`, the browser upgraded the
 address to HTTPS. Allow HTTP for the local address or turn off **Always use
 secure connections** for local access. Use `https://` only after placing
-PlainNVR behind an HTTPS reverse proxy.
+Harpia NVR behind an HTTPS reverse proxy.
 
 The default Compose configuration stores persistent files in:
 
@@ -56,11 +83,11 @@ It publishes these ports:
 
 | Port | Purpose |
 | --- | --- |
-| `8787/tcp` | PlainNVR web interface and API |
+| `8787/tcp` | Harpia NVR web interface and API |
 | `8555/tcp` and `8555/udp` | go2rtc WebRTC media |
 
 The default Compose file does not publish the RTSP relay. go2rtc's management API
-on port `1984` also stays internal. PlainNVR exposes signaling and HLS through
+on port `1984` also stays internal. Harpia NVR exposes signaling and HLS through
 its authenticated web interface instead of exposing the go2rtc API directly.
 
 ## Add The First Camera
@@ -84,7 +111,7 @@ rtsp://USERNAME:PASSWORD@CAMERA-HOST:554/h264Preview_01_main
 rtsp://USERNAME:PASSWORD@CAMERA-HOST:554/cam/realmonitor?channel=1&subtype=0
 ```
 
-The path varies by manufacturer and firmware. PlainNVR's go2rtc-only restream
+The path varies by manufacturer and firmware. Harpia NVR's go2rtc-only restream
 path expects audio to be present on the main camera stream.
 
 ## Run Directly With Python
@@ -118,11 +145,11 @@ python3 app/server.py
 ```
 
 Additional accounts can be created from the **Users** panel. All accounts
-currently have full PlainNVR access.
+currently have full Harpia NVR access.
 
 ## TrueNAS
 
-PlainNVR is available in the TrueNAS Community catalog. Install it from
+Harpia NVR is available in the TrueNAS Community catalog. Install it from
 **Discover Apps** instead of maintaining a separate custom Compose deployment.
 
 See [the TrueNAS setup guide](docs/truenas-setup.md) for the recommended storage,
@@ -142,7 +169,7 @@ switches to WebRTC when the first video frame arrives. If WebRTC is unavailable,
 HLS stays active. The optional Home Assistant bridge uses the authenticated HLS
 and snapshot endpoints.
 
-PlainNVR checks for fresh media output rather than only checking whether a
+Harpia NVR checks for fresh media output rather than only checking whether a
 process exists. A stalled go2rtc restream, recorder, or viewer is restarted
 instead of leaving a frozen final frame.
 
@@ -168,7 +195,7 @@ setup guide.
 
 ## ONVIF And PTZ
 
-**Discover ONVIF** works for fixed cameras as well as PTZ models. PlainNVR
+**Discover ONVIF** works for fixed cameras as well as PTZ models. Harpia NVR
 derives common device endpoints from the RTSP host, including port `2020` used
 by Tapo Profile-S cameras. The optional **ONVIF Device URL** overrides discovery
 without implying that the camera can move. Discovery queries:
@@ -199,7 +226,7 @@ live view and recording.
 
 ### Local Tapo Controls
 
-PlainNVR can control supported Tapo cameras directly over the LAN without the
+Harpia NVR can control supported Tapo cameras directly over the LAN without the
 Tapo app or an active camera-to-cloud connection. Enable **Local Tapo Control**
 for a saved camera, enter a literal local camera IP (or leave it blank to use
 the RTSP host), and test the connection. The live-view panel discovers and
@@ -215,19 +242,19 @@ shows locally available controls for:
 The driver supports legacy, AES-CBC, and newer TPAP/SPAKE2+ local transports.
 New TPAP firmware verifies a password derived from the TP-Link account password
 locally on the camera; this is usually different from the RTSP/ONVIF account.
-Supplying it does not grant PlainNVR cloud access, and the camera can remain
+Supplying it does not grant Harpia NVR cloud access, and the camera can remain
 blocked from the internet. The password is sent to the local helper over stdin,
-is never placed in process arguments, and is write-only through PlainNVR's API.
+is never placed in process arguments, and is write-only through Harpia NVR's API.
 
-The control API accepts only named operations implemented by PlainNVR. It does
+The control API accepts only named operations implemented by Harpia NVR. It does
 not expose a generic vendor-RPC endpoint. Targets must be literal private,
 loopback, or link-local IP addresses.
 
 ### Optional apps and camera drivers
 
 Optional detection apps and camera drivers are cataloged separately in the
-[PlainNVR OS Apps repository](https://github.com/endless1233214/plainnvr-os-apps).
-The core stays small; an app reads a PlainNVR restream and posts typed events,
+[Harpia NVR OS Apps repository](https://github.com/endless1233214/plainnvr-os-apps).
+The core stays small; an app reads a Harpia NVR restream and posts typed events,
 while a driver provides isolated vendor capabilities. Apps do not receive the
 database, camera passwords, or Docker socket.
 
@@ -252,7 +279,7 @@ Vendor drivers are explicit compatibility fallbacks, not general camera
 profiles.
 
 - **Victure Direct Stepper** supports compatible Victure/Alloca firmware that
-  exposes the direct stepper helper. When **Control URL** is empty, PlainNVR
+  exposes the direct stepper helper. When **Control URL** is empty, Harpia NVR
   derives the camera host from the RTSP URL and uses port `8088`. An explicit
   value can use `http://CAMERA-HOST:8088`.
 - **Victure DVRIP** supports compatible legacy DVRIP firmware.
@@ -275,8 +302,8 @@ Settings** before using the generated camera URLs.
 Enabled cameras expose a go2rtc-backed HLS stream and snapshot endpoint:
 
 ```text
-http://PLAINNVR-HOST:8787/live/CAMERA_ID/stream.m3u8
-http://PLAINNVR-HOST:8787/ha/CAMERA_ID/snapshot.jpg
+http://HARPIA-NVR-HOST:8787/live/CAMERA_ID/stream.m3u8
+http://HARPIA-NVR-HOST:8787/ha/CAMERA_ID/snapshot.jpg
 ```
 
 Use Home Assistant's Generic Camera integration with `stream_source` set to the
@@ -321,32 +348,25 @@ filesystem overhead.
   available-date summaries.
 - Deleting a camera does not delete its existing recordings.
 
-## Support Development
-
-PlainNVR is free and open source. Support helps cover testing hardware, hosting,
-Apple developer fees for the companion app, and continued development.
-
-[Support EndlessDev on Buy Me a Coffee](https://buymeacoffee.com/endlessdev)
-
 ## Upstream Components
 
 - go2rtc `v1.9.14` provides restreaming and the vendored MIT-licensed browser
   player under `static/vendor/go2rtc`.
 - Frigate's public ONVIF probe, capability-driven PTZ interface, and live-view
-  architecture served as behavioral references. PlainNVR's discovery and
+  architecture served as behavioral references. Harpia NVR's discovery and
   integration code is independently implemented for this smaller codebase.
 
 ## Server Security And Deployment
 
 The go2rtc management API and RTSP relay bind to localhost by default. Native
-and browser playback use authenticated PlainNVR routes; only the WebRTC media
+and browser playback use authenticated Harpia NVR routes; only the WebRTC media
 port needs external TCP/UDP access. Publishing the RTSP container port alone
 no longer exposes the relay. An administrator can explicitly set
 `NVR_GO2RTC_RTSP_HOST=0.0.0.0` for trusted-network RTSP integrations, but that
 relay has no authentication: restrict access with the network firewall.
 Keep `NVR_GO2RTC_API_HOST` on localhost.
 
-Treat every PlainNVR account as an administrator. Camera credentials are stored
+Treat every Harpia NVR account as an administrator. Camera credentials are stored
 in the data volume; restrict filesystem access and protect backups. For remote
 access, use HTTPS through a trusted reverse proxy or a VPN; direct HTTP sends
 login credentials and session cookies without transport encryption. Do not

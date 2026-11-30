@@ -1,4 +1,4 @@
-# PlainNVR 0.1.3 release audit
+# Harpia NVR 0.1.3 release audit
 
 Reviewed September 22, 2026. This is a focused source review and dependency scan,
 not a penetration test, exhaustive security audit, or bug-free certification.

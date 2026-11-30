@@ -1,6 +1,6 @@
 # Camera Compatibility
 
-PlainNVR treats camera support as measured behavior, not a brand-level guess.
+Harpia NVR treats camera support as measured behavior, not a brand-level guess.
 Use the downloadable report from the camera editor to capture the exact model,
 firmware, stream codecs, ONVIF profiles, and PTZ features that were tested.
 
@@ -31,7 +31,7 @@ materially different firmware branch.
 5. Confirm the web viewer reports `go2rtc / MSE` when supported.
 6. Hold every advertised pan, tilt, and hardware zoom control, then confirm movement stops on release.
 7. Test home and every returned preset.
-8. Restart the camera and PlainNVR, then repeat live view and one PTZ command.
+8. Restart the camera and Harpia NVR, then repeat live view and one PTZ command.
 9. Download the compatibility report and attach it to the matrix entry or issue.
 
 Reports redact configured credentials. Review free-form camera error messages
@@ -51,9 +51,9 @@ on the named firmware.
 
 ## ONVIF Feature Contract
 
-PlainNVR currently records these discovered features:
+Harpia NVR currently records these discovered features:
 
-| Feature | PlainNVR behavior |
+| Feature | Harpia NVR behavior |
 | --- | --- |
 | `pt` | Continuous pan and tilt controls |
 | `zoom` | Continuous hardware zoom |

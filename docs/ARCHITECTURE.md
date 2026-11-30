@@ -1,4 +1,4 @@
-# PlainNVR server layout
+# Harpia NVR server layout
 
 `app/server.py` is the composition root and compatibility facade. It owns
 runtime configuration, wires the services together, and keeps the existing

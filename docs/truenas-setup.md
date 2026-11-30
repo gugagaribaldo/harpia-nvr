@@ -1,6 +1,6 @@
-# Installing PlainNVR on TrueNAS
+# Installing Harpia NVR on TrueNAS
 
-This guide walks through installing PlainNVR from the TrueNAS Community app
+This guide walks through installing Harpia NVR from the TrueNAS Community app
 catalog.
 
 ## The Short Version
@@ -9,7 +9,7 @@ You do not need to enter camera IP addresses during the TrueNAS app install.
 
 The TrueNAS install form is only for the app container, its ports, its storage,
 and how TrueNAS should run it. Camera IPs and RTSP URLs are added later inside
-the PlainNVR web interface after the app is installed.
+the Harpia NVR web interface after the app is installed.
 
 The fields named **Host IPs** are also not camera IPs. They mean "which TrueNAS
 network address should this app port listen on." Most people can leave those
@@ -30,16 +30,16 @@ For a normal home install, start with these choices:
 | Group ID | `568` |
 | Host Network | Off |
 | Web UI Port | Published, keep the TrueNAS generated port unless you need a different one |
-| RTSP Port | None for normal use; Publish only when another app or device needs PlainNVR RTSP restreams |
+| RTSP Port | None for normal use; Publish only when another app or device needs Harpia NVR RTSP restreams |
 | WebRTC Port | Publish for native iPhone WebRTC; otherwise None is fine and HLS fallback still works |
-| PlainNVR Data Storage | ixVolume |
-| PlainNVR Recordings Storage | Host Path for a large recordings dataset, or ixVolume for a simple test install |
+| Harpia NVR Data Storage | ixVolume |
+| Harpia NVR Recordings Storage | Host Path for a large recordings dataset, or ixVolume for a simple test install |
 | Labels | Leave empty |
 | CPUs | `2` |
 | Memory | `4096` MB |
 
-After install, open the PlainNVR web portal and add cameras from inside
-PlainNVR.
+After install, open the Harpia NVR web portal and add cameras from inside
+Harpia NVR.
 
 ## Before You Install
 
@@ -48,31 +48,31 @@ It helps to know these things first:
 - The IP address or hostname of the TrueNAS system.
 - Where you want recordings stored.
 - The RTSP URL for each camera, if you already know it.
-- A long password for the first PlainNVR admin account.
+- A long password for the first Harpia NVR admin account.
 
-If you do not know the camera RTSP URLs yet, that is fine. Install PlainNVR
+If you do not know the camera RTSP URLs yet, that is fine. Install Harpia NVR
 first, then add cameras later.
 
 ## Application Name
 
 This is the TrueNAS app instance name. The default `plainnvr` is good unless you
-plan to run more than one PlainNVR instance.
+plan to run more than one Harpia NVR instance.
 
 This name is only used by TrueNAS. It is not the camera name, server name, or
 login username.
 
 ## Version
 
-This selects the PlainNVR catalog app version. For a normal install, use the
+This selects the Harpia NVR catalog app version. For a normal install, use the
 latest version shown by TrueNAS.
 
-## PlainNVR Configuration
+## Harpia NVR Configuration
 
 ### Timezone
 
 Set this to your local timezone.
 
-PlainNVR uses it for logs, timestamps, schedules, and recording display times.
+Harpia NVR uses it for logs, timestamps, schedules, and recording display times.
 If this is wrong, the app may still work, but the timeline and schedules can be
 confusing.
 
@@ -80,7 +80,7 @@ confusing.
 
 This controls the default length of each recording file segment.
 
-The default `60` means PlainNVR writes recordings in one-minute chunks. Shorter
+The default `60` means Harpia NVR writes recordings in one-minute chunks. Shorter
 segments make smaller files but create more of them. Longer segments create
 fewer files, but each file covers more time.
 
@@ -110,7 +110,7 @@ camera IP address here.
 Leave this empty unless you are following a specific troubleshooting note or
 developer instruction.
 
-These values override advanced PlainNVR environment settings. They are useful
+These values override advanced Harpia NVR environment settings. They are useful
 for debugging, but they are not needed for a normal install.
 
 ## User And Group Configuration
@@ -118,14 +118,14 @@ for debugging, but they are not needed for a normal install.
 ### User ID
 
 The default `568` is the TrueNAS `apps` user. Keep it unless you have a specific
-reason to run PlainNVR as another user.
+reason to run Harpia NVR as another user.
 
 ### Group ID
 
 The default `568` is the TrueNAS `apps` group. Keep it unless your storage
 permissions require a different group.
 
-These two values matter most when using Host Path storage. PlainNVR needs write
+These two values matter most when using Host Path storage. Harpia NVR needs write
 access to its data directory and recordings directory.
 
 ## Network Configuration
@@ -139,7 +139,7 @@ cleaner, easier to reason about, and less likely to conflict with other apps.
 
 Turn Host Network on only if you know you need it for a specific networking
 reason. For example, some unusual LAN discovery or direct-network setups may be
-easier with host networking. Most RTSP cameras do not need this. A PlainNVR
+easier with host networking. Most RTSP cameras do not need this. A Harpia NVR
 container can usually reach camera LAN IPs without host networking.
 
 ### Port Bind Mode
@@ -180,11 +180,11 @@ leave it blank, TrueNAS can bind the port on the normal available addresses.
 Most users should leave Host IPs empty.
 
 Only add a Host IP if your TrueNAS system has multiple network addresses and
-you intentionally want PlainNVR available on just one of them.
+you intentionally want Harpia NVR available on just one of them.
 
 ### Web UI Port
 
-This is the main PlainNVR web interface and API port.
+This is the main Harpia NVR web interface and API port.
 
 Recommended:
 
@@ -210,22 +210,22 @@ Use the actual port shown by your TrueNAS install screen.
 
 This is the go2rtc RTSP restream port.
 
-PlainNVR does not need this port published for normal recording or viewing.
+Harpia NVR does not need this port published for normal recording or viewing.
 Leave it at **None** unless another trusted app or device needs to connect to
-PlainNVR's RTSP restreams directly.
+Harpia NVR's RTSP restreams directly.
 
 If you publish it, remember that the RTSP relay itself is not an authenticated
-PlainNVR web endpoint. Keep it limited to a trusted network.
+Harpia NVR web endpoint. Keep it limited to a trusted network.
 
-Camera RTSP URLs are still added inside PlainNVR after install. They do not go
+Camera RTSP URLs are still added inside Harpia NVR after install. They do not go
 in this TrueNAS field.
 
 ### WebRTC Port
 
 This is the go2rtc WebRTC media port and it uses both TCP and UDP.
 
-The PlainNVR web interface works without publishing this port because its normal
-browser path uses the authenticated PlainNVR web endpoint. The iPhone companion
+The Harpia NVR web interface works without publishing this port because its normal
+browser path uses the authenticated Harpia NVR web endpoint. The iPhone companion
 app starts with HLS and then tries native WebRTC for lower latency.
 
 For native iPhone WebRTC:
@@ -242,19 +242,19 @@ stays on HLS instead of switching to WebRTC.
 This is an advanced Docker networking option.
 
 Most users can leave it empty. Use it only if you already have a custom Docker
-network and need PlainNVR attached to it.
+network and need Harpia NVR attached to it.
 
 ## Storage Configuration
 
-PlainNVR has two main storage locations.
+Harpia NVR has two main storage locations.
 
-### PlainNVR Data Storage
+### Harpia NVR Data Storage
 
 This stores the app database, configuration, account setup, camera settings,
 and go2rtc state. It does not hold camera recording segments when Recordings
 Storage points somewhere else.
 
-PlainNVR enables **Reduce app storage writes** by default under Server Settings.
+Harpia NVR enables **Reduce app storage writes** by default under Server Settings.
 That throttles session heartbeat updates, and go2rtc's rolling runtime log is
 kept in memory instead of continuously appending to the app-data dataset.
 
@@ -263,10 +263,10 @@ Recommended: use ixVolume.
 ixVolume lets TrueNAS create and manage the dataset for the app. It is the
 simplest and safest choice for app data.
 
-Use Host Path only if you already know exactly where you want PlainNVR's app
+Use Host Path only if you already know exactly where you want Harpia NVR's app
 data stored.
 
-### PlainNVR Recordings Storage
+### Harpia NVR Recordings Storage
 
 This stores the actual camera recordings.
 
@@ -275,7 +275,7 @@ For a quick test install, ixVolume is fine.
 For a real NVR setup, Host Path is often better because recordings can get big.
 Choose or create a dataset where you want video files to live, then point the
 recordings storage path there. FFmpeg writes completed recording segments
-directly to this path; PlainNVR does not intentionally stage the video in Data
+directly to this path; Harpia NVR does not intentionally stage the video in Data
 Storage first.
 
 Example:
@@ -293,12 +293,12 @@ This controls whether TrueNAS shows ACL options for that storage path.
 
 If you are using ixVolume, leaving ACL off is usually fine.
 
-If you are using Host Path, PlainNVR must be able to write to that path as the
+If you are using Host Path, Harpia NVR must be able to write to that path as the
 configured User ID and Group ID. With the defaults, that means UID `568` and GID
 `568`.
 
 If recordings do not save after install, check storage permissions first. The
-recordings path must be writable by the user and group that PlainNVR runs as.
+recordings path must be writable by the user and group that Harpia NVR runs as.
 
 ### Additional Storage
 
@@ -319,7 +319,7 @@ Most users can leave this empty.
 
 The default `2` is a good starting point.
 
-PlainNVR tries to copy camera streams instead of re-encoding them, so it should
+Harpia NVR tries to copy camera streams instead of re-encoding them, so it should
 not need huge CPU for basic recording. More cameras, higher bitrates, live view
 load, and troubleshooting can all increase CPU use.
 
@@ -339,7 +339,7 @@ install, the default is usually more than enough.
    http://TRUENAS-IP:WEB-UI-PORT
    ```
 
-3. Create the first PlainNVR admin account.
+3. Create the first Harpia NVR admin account.
 4. Open the Cameras section.
 5. Add a camera using its RTSP URL.
 6. Select Test Stream.
@@ -368,11 +368,11 @@ For testing a fresh TrueNAS install:
 5. Publish the Web UI port.
 6. Leave RTSP and WebRTC ports at None for the first test. After the app works,
    publish WebRTC and add a candidate if you want native iPhone WebRTC.
-7. Use ixVolume for PlainNVR Data Storage.
+7. Use ixVolume for Harpia NVR Data Storage.
 8. Use an empty Host Path or ixVolume for Recordings Storage.
 9. Install the app.
 10. Create the first admin account.
-11. Add one camera in PlainNVR.
+11. Add one camera in Harpia NVR.
 12. Test live view.
 13. Wait a few minutes and confirm recording files appear.
 
@@ -394,7 +394,7 @@ Check these first:
 
 Check these first:
 
-- The RTSP URL is entered inside PlainNVR, not in the TrueNAS install form.
+- The RTSP URL is entered inside Harpia NVR, not in the TrueNAS install form.
 - The camera IP is reachable from the TrueNAS network.
 - The username and password are correct.
 - The RTSP path matches the camera brand and model.
@@ -406,7 +406,7 @@ Check these first:
 Check storage permissions.
 
 If using Host Path recordings, the path must be writable by the User ID and
-Group ID configured for PlainNVR. With the defaults, that is `568:568`.
+Group ID configured for Harpia NVR. With the defaults, that is `568:568`.
 
 Also check that the dataset has enough free space.
 
