@@ -10,11 +10,48 @@
 
   const wallCameraStorageKey = "harpia-nvr-live-wall-cameras";
   const wallLayoutStorageKey = "harpia-nvr-live-wall-layout";
+  const wallRotationKey = "harpia-nvr-live-wall-rotation";
   const legacyStorageKeys = {
     [wallCameraStorageKey]: "plainnvr-live-wall-cameras",
     [wallLayoutStorageKey]: "plainnvr-live-wall-layout",
   };
+  const wallLayouts = {
+    "1x1": { columns: 1, rows: 1, tiles: [{ row: 0, col: 0 }] },
+    "2x2": { columns: 2, rows: 2, tiles: [
+      { row: 0, col: 0 }, { row: 0, col: 1 },
+      { row: 1, col: 0 }, { row: 1, col: 1 },
+    ] },
+    "3x3": { columns: 3, rows: 3, tiles: Array.from({ length: 9 }, (_, index) => ({
+      row: Math.floor(index / 3), col: index % 3,
+    })) },
+    "4x4": { columns: 4, rows: 4, tiles: Array.from({ length: 16 }, (_, index) => ({
+      row: Math.floor(index / 4), col: index % 4,
+    })) },
+    "1+5": { columns: 3, rows: 3, tiles: [
+      { row: 0, col: 0, rowSpan: 2, colSpan: 2 },
+      { row: 0, col: 2 }, { row: 1, col: 2 }, { row: 2, col: 2 },
+      { row: 2, col: 0 }, { row: 2, col: 1 },
+    ] },
+    "1+7": { columns: 4, rows: 3, tiles: [
+      { row: 0, col: 0, rowSpan: 2, colSpan: 2 },
+      { row: 0, col: 2 }, { row: 1, col: 2 }, { row: 2, col: 2 },
+      { row: 0, col: 3 }, { row: 1, col: 3 }, { row: 2, col: 3 },
+      { row: 2, col: 0, colSpan: 2 },
+    ] },
+  };
+  const legacyLayoutValues = {
+    "1": "1x1",
+    "2": "2x2",
+    "4": "2x2",
+    "6": "3x3",
+    "9": "3x3",
+  };
   let activePage = "dashboard";
+  let wallPage = 0;
+  let focusedWallCameraId = "";
+  let wallRotationTimer = null;
+  let wallWatchdogTimer = null;
+  const kioskMode = window.location.pathname === "/wall";
 
   function el(id) {
     return document.getElementById(id);
@@ -81,11 +118,13 @@
     }
   }
 
+  function currentWallLayout() {
+    const value = el("wallLayout")?.value || "2x2";
+    return wallLayouts[value] ? value : "2x2";
+  }
+
   function wallCapacity() {
-    const value = el("wallLayout")?.value || "auto";
-    if (value !== "auto") return Math.max(1, Number(value) || 4);
-    const stored = storedWallIds();
-    return Math.min(9, Math.max(1, stored?.length || (state.cameras || []).length || 1));
+    return wallLayouts[currentWallLayout()].tiles.length;
   }
 
   function storedWallIds() {
@@ -99,16 +138,32 @@
     }
   }
 
-  function selectedWallSlots() {
-    const capacity = wallCapacity();
+  function selectedWallIds() {
     const available = new Set((state.cameras || []).map((camera) => String(camera.id)));
     const stored = storedWallIds();
-    const slots = stored !== null
-      ? stored.map((id) => (available.has(id) ? id : ""))
+    const ids = stored !== null
+      ? stored.filter((id) => available.has(id))
       : (state.cameras || [])
-      .filter((camera) => camera.enabled)
-      .map((camera) => String(camera.id));
-    return [...slots.slice(0, capacity), ...Array(Math.max(0, capacity - slots.length)).fill("")];
+        .filter((camera) => camera.enabled)
+        .map((camera) => String(camera.id));
+    return [...new Set(ids)];
+  }
+
+  function selectedWallSlots() {
+    const ids = selectedWallIds();
+    const capacity = wallCapacity();
+    const pageIds = wallPageSlice(ids, wallPage, capacity);
+    return [...pageIds, ...Array(Math.max(0, capacity - pageIds.length)).fill("")];
+  }
+
+  function wallPageSlice(ids, page, capacity) {
+    const pageCount = Math.max(1, Math.ceil(ids.length / capacity));
+    wallPage = ((page % pageCount) + pageCount) % pageCount;
+    return ids.slice(wallPage * capacity, (wallPage + 1) * capacity);
+  }
+
+  function wallPageCount() {
+    return Math.max(1, Math.ceil(selectedWallIds().length / wallCapacity()));
   }
 
   function saveWallSlots(slots) {
@@ -244,7 +299,8 @@
     const target = el("wallCameraPicker");
     if (!target) return;
 
-    const slots = selectedWallSlots();
+    const slots = selectedWallIds();
+    const minimumSlots = Math.max(slots.length, (state.cameras || []).length);
     target.innerHTML = "";
 
     if (!(state.cameras || []).length) {
@@ -252,7 +308,7 @@
       return;
     }
 
-    slots.forEach((cameraId, index) => {
+    Array.from({ length: minimumSlots }, (_, index) => slots[index] || "").forEach((cameraId, index) => {
       const row = document.createElement("label");
       row.className = "camera-picker-position";
       const title = document.createElement("span");
@@ -268,7 +324,10 @@
         select.appendChild(option);
       });
       select.addEventListener("change", () => {
-        const next = selectedWallSlots();
+        const next = Array.from(
+          { length: minimumSlots },
+          (_, slotIndex) => slots[slotIndex] || "",
+        );
         const chosen = select.value;
         if (chosen) {
           next.forEach((id, slotIndex) => {
@@ -276,7 +335,7 @@
           });
         }
         next[index] = chosen;
-        saveWallSlots(next);
+        saveWallSlots(next.filter(Boolean));
         renderWallCameraPicker();
         renderLiveWall();
       });
@@ -305,24 +364,28 @@
         <span class="wall-tile-state">connecting</span>
       </div>
       <div class="wall-tile-actions">
-        <button type="button" data-focus>Focus</button>
-        <button type="button" data-fullscreen>Fullscreen</button>
+        <button type="button" data-focus>Expand</button>
       </div>
     `;
 
-    tile.querySelector("[data-focus]").addEventListener("click", () => {
-      const select = el("liveCamera");
-      if (!select) return;
-      select.value = camera.id;
-      state.liveCameraId = camera.id;
-      select.dispatchEvent(new Event("change"));
-      if (!state.liveActive) startLive();
-      el("go2rtcLive")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    tile.addEventListener("click", (event) => {
+      if (event.target.closest("button")) return;
+      focusWallCamera(camera.id);
+    });
+    tile.querySelector("[data-focus]").addEventListener("click", (event) => {
+      event.stopPropagation();
+      focusWallCamera(camera.id);
     });
 
-    tile.querySelector("[data-fullscreen]").addEventListener("click", () => {
-      tile.requestFullscreen?.();
-    });
+    function focusWallCamera(cameraId) {
+      focusedWallCameraId = String(cameraId);
+      const select = el("liveCamera");
+      if (!select) return;
+      select.value = cameraId;
+      state.liveCameraId = cameraId;
+      select.dispatchEvent(new Event("change"));
+      renderLiveWall();
+    }
 
     const player = tile.querySelector("harpia-nvr-live-player");
     player.addEventListener("harpia-nvr-stream-state", (event) => {
@@ -406,16 +469,21 @@
   }
 
   function renderLiveWall() {
-    if (activePage !== "live") return;
+    if (activePage !== "live" && !kioskMode) return;
 
     const wall = el("liveWall");
     if (!wall) return;
 
-    const layout = el("wallLayout")?.value || "auto";
-    wall.dataset.layout = layout;
+    const layoutId = focusedWallCameraId ? "1x1" : currentWallLayout();
+    const layout = wallLayouts[layoutId];
+    wall.dataset.layout = layoutId;
+    wall.style.gridTemplateColumns = `repeat(${layout.columns}, minmax(0, 1fr))`;
+    wall.style.gridTemplateRows = `repeat(${layout.rows}, minmax(0, 1fr))`;
 
     const cameras = new Map((state.cameras || []).map((camera) => [String(camera.id), camera]));
-    const slots = selectedWallSlots();
+    const slots = focusedWallCameraId
+      ? [focusedWallCameraId]
+      : selectedWallSlots();
     slots.forEach((cameraId, index) => {
       const camera = cameras.get(cameraId);
       let tile = wall.querySelector(`.wall-tile[data-wall-slot="${index}"]`);
@@ -428,6 +496,9 @@
         tile = camera ? wallTile(camera) : emptyWallTile(index);
         tile.dataset.wallSlot = String(index);
       }
+      const position = layout.tiles[index] || { row: 0, col: 0 };
+      tile.style.gridRow = `${position.row + 1} / span ${position.rowSpan || 1}`;
+      tile.style.gridColumn = `${position.col + 1} / span ${position.colSpan || 1}`;
       wall.appendChild(tile);
       if (camera) syncWallTile(tile, camera);
     });
@@ -437,6 +508,101 @@
         tile.remove();
       }
     });
+    updateWallControls();
+  }
+
+  function updateWallControls() {
+    const pages = wallPageCount();
+    const pageStatus = el("wallPageStatus");
+    if (pageStatus) {
+      pageStatus.textContent = focusedWallCameraId
+        ? "Focused"
+        : `${wallPage + 1} / ${pages}`;
+    }
+    if (el("wallPreviousPage")) el("wallPreviousPage").disabled = focusedWallCameraId || pages <= 1;
+    if (el("wallNextPage")) el("wallNextPage").disabled = focusedWallCameraId || pages <= 1;
+    if (el("wallExitFocus")) el("wallExitFocus").hidden = !focusedWallCameraId;
+  }
+
+  function changeWallPage(delta) {
+    if (focusedWallCameraId) return;
+    wallPage = (wallPage + delta + wallPageCount()) % wallPageCount();
+    renderLiveWall();
+  }
+
+  function exitWallFocus() {
+    focusedWallCameraId = "";
+    renderLiveWall();
+  }
+
+  function rotationEnabled() {
+    return safeStorageGet(wallRotationKey) === "1" || (kioskMode && safeStorageGet(wallRotationKey) !== "0");
+  }
+
+  function restartWallRotation() {
+    if (wallRotationTimer) clearInterval(wallRotationTimer);
+    wallRotationTimer = null;
+    if (rotationEnabled() && wallPageCount() > 1) {
+      wallRotationTimer = setInterval(() => {
+        if (!document.hidden && !focusedWallCameraId) changeWallPage(1);
+      }, 20000);
+    }
+    el("wallRotation")?.setAttribute(
+      "aria-pressed",
+      rotationEnabled() ? "true" : "false",
+    );
+  }
+
+  async function toggleWallFullscreen() {
+    const wall = el("liveWall");
+    const fullscreenElement = document.fullscreenElement
+      || document.webkitFullscreenElement
+      || document.msFullscreenElement;
+    try {
+      if (fullscreenElement) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        else if (document.msExitFullscreen) document.msExitFullscreen();
+      } else if (wall) {
+        if (wall.requestFullscreen) await wall.requestFullscreen();
+        else if (wall.webkitRequestFullscreen) wall.webkitRequestFullscreen();
+        else if (wall.msRequestFullscreen) wall.msRequestFullscreen();
+      }
+    } catch (_error) {
+      // Fullscreen requires a direct user action and may be denied by the browser.
+    }
+  }
+
+  function startWallWatchdog() {
+    if (wallWatchdogTimer) return;
+    wallWatchdogTimer = setInterval(() => {
+      if (activePage !== "live" && !kioskMode) return;
+      const now = performance.now();
+      el("liveWall")?.querySelectorAll("harpia-nvr-live-player").forEach((player) => {
+        if (player.hidden || !player.dataset.stream) return;
+        if (!player.dataset.lastProgressAt) {
+          player.dataset.lastProgressAt = String(now);
+          player.dataset.lastMediaTime = String(player.video?.currentTime || 0);
+          return;
+        }
+        const video = player.video;
+        const mediaTime = video?.currentTime;
+        const previousTime = Number(player.dataset.lastMediaTime || 0);
+        const previousProgress = Number(player.dataset.lastProgressAt || now);
+        if (Number.isFinite(mediaTime) && (mediaTime !== previousTime || video?.paused)) {
+          player.dataset.lastMediaTime = String(mediaTime);
+          player.dataset.lastProgressAt = String(now);
+          return;
+        }
+        const timeout = player.ready ? 8000 : 15000;
+        if (now - previousProgress >= timeout && !document.hidden) {
+          const stream = player.dataset.stream;
+          player.stop?.();
+          player.start?.(stream);
+          player.dataset.lastProgressAt = String(now);
+        }
+      });
+    }, 2000);
   }
 
   function revealStreamUrl() {
@@ -456,9 +622,16 @@
     if (activePage === "live") {
       renderLiveWall();
     }
+    if (!wallRotationTimer && rotationEnabled()) restartWallRotation();
   }
 
   function init() {
+    if (kioskMode) {
+      document.body.classList.add("kiosk-wall");
+      const page = document.querySelector('[data-page="live"]');
+      if (page) page.hidden = false;
+      activePage = "live";
+    }
     document.querySelectorAll("[data-page-target]").forEach((button) => {
       button.addEventListener("click", () => navigate(button.dataset.pageTarget));
     });
@@ -472,29 +645,69 @@
     window.addEventListener("popstate", syncFromLocation);
 
     const layout = safeStorageGet(wallLayoutStorageKey);
-    if (layout && el("wallLayout")?.querySelector(`option[value="${layout}"]`)) {
-      el("wallLayout").value = layout;
+    const restoredLayout = legacyLayoutValues[layout] || layout;
+    if (restoredLayout && el("wallLayout")?.querySelector(`option[value="${restoredLayout}"]`)) {
+      el("wallLayout").value = restoredLayout;
+      if (restoredLayout !== layout) {
+        safeStorageSet(wallLayoutStorageKey, restoredLayout);
+      }
     }
     el("wallLayout")?.addEventListener("change", () => {
       safeStorageSet(wallLayoutStorageKey, el("wallLayout").value);
+      wallPage = 0;
+      focusedWallCameraId = "";
       renderWallCameraPicker();
       renderLiveWall();
+      restartWallRotation();
+    });
+    el("wallPreviousPage")?.addEventListener("click", () => changeWallPage(-1));
+    el("wallNextPage")?.addEventListener("click", () => changeWallPage(1));
+    el("wallExitFocus")?.addEventListener("click", exitWallFocus);
+    el("wallFullscreen")?.addEventListener("click", toggleWallFullscreen);
+    el("openWallKiosk")?.addEventListener("click", () => {
+      window.open("/wall?kiosk=1", "_blank", "noopener");
+    });
+    el("wallRotation")?.addEventListener("click", () => {
+      safeStorageSet(wallRotationKey, rotationEnabled() ? "0" : "1");
+      restartWallRotation();
+    });
+    document.addEventListener("fullscreenchange", updateWallFullscreenButton);
+    document.addEventListener("webkitfullscreenchange", updateWallFullscreenButton);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && focusedWallCameraId) exitWallFocus();
+      if ((event.key === "f" || event.key === "F") && kioskMode) {
+        event.preventDefault();
+        toggleWallFullscreen();
+      }
     });
 
     el("toggleRtspVisibility")?.addEventListener("click", revealStreamUrl);
 
-    navigate(window.location.hash, { updateHash: false });
+    navigate(kioskMode ? "live" : window.location.hash, { updateHash: false });
     customElements.whenDefined("harpia-nvr-live-player").then(() => {
       if (activePage === "live") renderLiveWall();
     });
 
     render();
+    startWallWatchdog();
+    restartWallRotation();
+  }
+
+  function updateWallFullscreenButton() {
+    const button = el("wallFullscreen");
+    if (!button) return;
+    const fullscreen = document.fullscreenElement
+      || document.webkitFullscreenElement
+      || document.msFullscreenElement;
+    button.textContent = fullscreen ? "Exit fullscreen" : "Fullscreen";
   }
 
   window.plainNvrUi = {
     render,
     navigate,
     stopWallPlayers,
+    wallLayouts,
+    wallPageSlice,
   };
 
   document.addEventListener("DOMContentLoaded", init);

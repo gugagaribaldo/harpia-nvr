@@ -1938,7 +1938,7 @@ def serve_static(
     path,
     head_only=False,
 ):
-    if path in ("", "/"):
+    if path in ("", "/", "/wall"):
         path = "/index.html"
 
     target = (

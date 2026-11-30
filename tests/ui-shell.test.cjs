@@ -54,6 +54,25 @@ test("multi-camera live wall and camera picker are present", () => {
   assert.match(ui, /next\[slotIndex\] = ["']["']/);
 });
 
+test("live wall exposes kiosk, fullscreen, paging, and focus controls", () => {
+  for (const id of [
+    "wallPreviousPage",
+    "wallNextPage",
+    "wallRotation",
+    "openWallKiosk",
+    "wallFullscreen",
+    "wallExitFocus",
+  ]) {
+    assert.match(html, new RegExp(`id=["']${id}["']`));
+  }
+  for (const layout of ["1x1", "2x2", "3x3", "4x4", "1+5", "1+7"]) {
+    assert.match(html, new RegExp(`value=["']${layout.replace("+", "\\+")}["']`));
+  }
+  assert.match(ui, /requestFullscreen/);
+  assert.match(ui, /location\.pathname === ["']\/wall["']/);
+  assert.match(ui, /focusedWallCameraId/);
+});
+
 test("refresh explicitly restarts live players before reloading status", () => {
   assert.match(app, /window\.plainNvrUi\?\.stopWallPlayers\?\.\(\)/);
   assert.match(app, /if \(restartFocusedPlayer\) stopLiveMedia\(\)/);

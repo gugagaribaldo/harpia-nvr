@@ -98,6 +98,22 @@ class RequestSafetyTests(unittest.TestCase):
         handler.send_error_json(401, 'Authentication required')
         self.assertEqual(handler.wfile.getvalue(), b'')
 
+    def test_wall_route_serves_the_spa_shell(self):
+        with tempfile.TemporaryDirectory() as directory:
+            static_dir = Path(directory)
+            (static_dir / "index.html").write_text(
+                "<html>wall</html>",
+                encoding="utf-8",
+            )
+            handler = CapturedHandler()
+            with patch.object(server, "STATIC_DIR", static_dir):
+                handler.serve_static(urlparse("/wall?kiosk=1").path)
+            self.assertEqual(handler.status, 200)
+            self.assertEqual(
+                handler.wfile.getvalue(),
+                b"<html>wall</html>",
+            )
+
     def test_proxy_rejects_management_arbitrary_sources_and_duplicate_sources(self):
         for path in ['/go2rtc/api/config', '/go2rtc/api/streams', '/go2rtc/api/ws?src=exec:foo', '/go2rtc/api/ws?src=plainnvr_abc&src=exec:foo', '/go2rtc/api/ws?src=plainnvr_abc&dst=foo']:
             handler = CapturedHandler({'Upgrade': 'websocket'})

@@ -192,6 +192,35 @@ Harpia NVR checks for fresh media output rather than only checking whether a
 process exists. A stalled go2rtc restream, recorder, or viewer is restarted
 instead of leaving a frozen final frame.
 
+### Camera wall and kiosk mode
+
+**Português (pt-BR):** a visualização ao vivo inclui mural em 1x1, 2x2, 3x3,
+4x4, 1+5 e 1+7. Layout e ordem das câmeras são salvos no navegador; quando há
+mais câmeras que células, o mural oferece paginação e rotação opcional. Clique
+em uma célula para ampliá-la e pressione **Esc** para voltar à grade. O botão
+**Fullscreen** usa a Fullscreen API, inclusive a saída nativa com **Esc**.
+
+Para um monitor dedicado, abra `/wall?kiosk=1`. Essa URL mantém somente o mural
+e os controles aparecem quando o mouse passa sobre o topo. Na primeira interação,
+use **Fullscreen**; navegadores não permitem solicitar fullscreen
+automaticamente sem uma ação do usuário. O modo kiosk paginará automaticamente
+quando necessário e reinicia jogadores que perderem o avanço do vídeo. Para um
+kiosk real sem interface do navegador, inicie o Chrome ou Edge nessa URL em
+modo aplicativo/kiosk e associe-o a um perfil dedicado.
+
+**English:** Live View includes 1x1, 2x2, 3x3, 4x4, 1+5, and 1+7 camera walls.
+The browser persists the layout and camera order. When cameras exceed the
+available cells, the wall supports paging and optional automatic rotation.
+Click a tile to expand that camera, then press **Esc** to return to the grid.
+The **Fullscreen** button uses the Fullscreen API and native **Esc** exit.
+
+For a dedicated display, open `/wall?kiosk=1`. The route keeps only the wall;
+controls appear when the pointer moves over the top. After opening it, press
+**Fullscreen** because browsers require a user gesture before entering
+fullscreen. Kiosk mode advances pages automatically and restarts wall players
+whose video stops progressing. For a browser-free kiosk experience, launch
+Chrome or Edge in app/kiosk mode with this URL and a dedicated profile.
+
 ### Live Stream Tuning
 
 go2rtc and recorder supervision can be tuned with:
