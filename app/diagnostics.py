@@ -376,7 +376,7 @@ def compatibility_recommendations(
     if not recommendations:
         recommendations.append(
             "The detected stream and ONVIF capabilities match "
-            "PlainNVR's preferred path."
+            "Harpia NVR's preferred path."
         )
     return recommendations
 

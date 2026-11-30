@@ -235,7 +235,7 @@ def wsse_password_digest(nonce, created, credential_secret):
     digest_input = nonce + created.encode("utf-8") + credential_secret.encode("utf-8")
     # ONVIF WS-Security UsernameToken PasswordDigest is fixed by spec:
     # Base64(SHA-1(nonce + created + password)). This compatibility digest is
-    # sent to the camera for SOAP auth; it is not PlainNVR password storage.
+    # sent to the camera for SOAP auth; it is not Harpia NVR password storage.
     # codeql[py/weak-sensitive-data-hashing]
     # lgtm[py/weak-sensitive-data-hashing]
     digest = hashlib.sha1(digest_input).digest()

@@ -11,7 +11,7 @@ except ModuleNotFoundError:
 
 
 class NvrHandler(SimpleHTTPRequestHandler):
-    server_version = "PlainNVR/0.1"
+    server_version = "HarpiaNVR/0.1"
     app = None
 
     def setup(self):
@@ -173,7 +173,7 @@ class NvrHandler(SimpleHTTPRequestHandler):
                 return True
             self.send_error_json(
                 HTTPStatus.UNAUTHORIZED,
-                "PlainNVR app token required.",
+                "Harpia NVR app token required.",
             )
             return False
 
@@ -229,7 +229,7 @@ class NvrHandler(SimpleHTTPRequestHandler):
         )
         self.send_header(
             "WWW-Authenticate",
-            'Basic realm="PlainNVR"',
+            'Basic realm="Harpia NVR"',
         )
         self.send_header(
             "Content-Length",

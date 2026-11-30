@@ -1275,7 +1275,7 @@ def main():
 
     signal.signal(signal.SIGTERM, handle_signal)
     signal.signal(signal.SIGINT, handle_signal)
-    print(f"PlainNVR listening on http://{APP_HOST}:{APP_PORT}")
+    print(f"Harpia NVR listening on http://{APP_HOST}:{APP_PORT}")
     try:
         server.serve_forever()
     finally:

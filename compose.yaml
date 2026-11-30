@@ -1,7 +1,7 @@
 services:
-  plainnvr:
+  harpia-nvr:
     build: .
-    container_name: plainnvr
+    container_name: harpia-nvr
     restart: unless-stopped
     ports:
       - "8787:8787"

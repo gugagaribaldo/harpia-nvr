@@ -179,7 +179,7 @@ def bootstrap_auth_from_env(
         (username, hashed, now, now),
     )
     print(
-        "Created PlainNVR admin user from "
+        "Created Harpia NVR admin user from "
         "NVR_AUTH_USERNAME/NVR_AUTH_PASSWORD: "
         f"{username}"
     )
