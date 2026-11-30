@@ -1,6 +1,6 @@
 import { VideoRTC } from "./vendor/go2rtc/video-rtc.js";
 
-class PlainNVRLivePlayer extends VideoRTC {
+class HarpiaNVRLivePlayer extends VideoRTC {
   constructor() {
     super();
     this.mode = "mse,hls";
@@ -31,7 +31,7 @@ class PlainNVRLivePlayer extends VideoRTC {
 
   onopen() {
     const modes = super.onopen();
-    this.onmessage.plainnvr = (message) => {
+    this.onmessage.harpia_nvr = (message) => {
       if (["mse", "hls", "mp4"].includes(message.type)) {
         this.currentMode = message.type;
         this.dispatchState("mode", message.type);
@@ -76,12 +76,17 @@ class PlainNVRLivePlayer extends VideoRTC {
   }
 
   dispatchState(state, detail) {
+    const detailValue = { state, detail };
     this.dispatchEvent(
-      new CustomEvent("plainnvr-stream-state", {
-        detail: { state, detail },
-      })
+      new CustomEvent("harpia-nvr-stream-state", { detail: detailValue })
+    );
+    this.dispatchEvent(
+      new CustomEvent("plainnvr-stream-state", { detail: detailValue })
     );
   }
 }
 
+class PlainNVRLivePlayer extends HarpiaNVRLivePlayer {}
+
+customElements.define("harpia-nvr-live-player", HarpiaNVRLivePlayer);
 customElements.define("plainnvr-live-player", PlainNVRLivePlayer);

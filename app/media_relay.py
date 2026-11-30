@@ -59,7 +59,7 @@ class Go2RTCManager:
         self.last_error = None
 
     def stream_name(self, camera):
-        return f"plainnvr_{camera['id']}"
+        return f"harpia_nvr_{camera['id']}"
 
     def source_key(self, camera):
         return str(camera.get("rtsp_url") or "").strip()
@@ -240,7 +240,7 @@ class Go2RTCManager:
         if not self.running():
             return
 
-        name = f"plainnvr_{camera_id}"
+        name = self.stream_name({"id": camera_id})
         try:
             self._request(
                 f"/api/streams?{urlencode({'src': name})}",

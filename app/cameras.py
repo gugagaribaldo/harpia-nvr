@@ -1148,7 +1148,7 @@ def ensure_recording_directory(
     target_dir = camera_dir(camera)
     probe_path = (
         target_dir
-        / f".plainnvr-write-test-{uuid.uuid4().hex}"
+        / f".harpia-nvr-write-test-{uuid.uuid4().hex}"
     )
     try:
         target_dir.mkdir(

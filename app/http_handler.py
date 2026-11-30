@@ -104,9 +104,10 @@ class NvrHandler(SimpleHTTPRequestHandler):
             "Cache-Control",
             "no-store",
         )
-        for key, header_value in (
-            headers or {}
-        ).items():
+        header_items = headers or {}
+        if hasattr(header_items, "items"):
+            header_items = header_items.items()
+        for key, header_value in header_items:
             self.send_header(
                 key,
                 header_value,
@@ -133,11 +134,15 @@ class NvrHandler(SimpleHTTPRequestHandler):
         )
 
     def session_id(self):
-        return self.app.parse_cookie_header(
+        cookies = self.app.parse_cookie_header(
             self.headers.get("Cookie", "")
-        ).get(
+        )
+        return cookies.get(
             self.app.AUTH_COOKIE_NAME,
-            "",
+            cookies.get(
+                self.app.LEGACY_AUTH_COOKIE_NAME,
+                "",
+            ),
         )
 
     def auth_user(self):
@@ -250,11 +255,35 @@ class NvrHandler(SimpleHTTPRequestHandler):
             f"{self.app.AUTH_SESSION_TTL_SECONDS}"
         )
 
+    def session_cookies(self, session_id):
+        current = self.session_cookie(session_id)
+        legacy = current.replace(
+            self.app.AUTH_COOKIE_NAME,
+            self.app.LEGACY_AUTH_COOKIE_NAME,
+            1,
+        )
+        return (
+            ("Set-Cookie", current),
+            ("Set-Cookie", legacy),
+        )
+
     def expired_session_cookie(self):
         return (
             f"{self.app.AUTH_COOKIE_NAME}=; "
             "Path=/; HttpOnly; "
             "SameSite=Lax; Max-Age=0"
+        )
+
+    def expired_session_cookies(self):
+        current = self.expired_session_cookie()
+        legacy = current.replace(
+            self.app.AUTH_COOKIE_NAME,
+            self.app.LEGACY_AUTH_COOKIE_NAME,
+            1,
+        )
+        return (
+            ("Set-Cookie", current),
+            ("Set-Cookie", legacy),
         )
 
     def do_GET(self):

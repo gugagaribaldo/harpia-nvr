@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 
 android {
-    namespace 'com.plainnvr.companion'
+    namespace 'br.harpia.nvr.companion'
     compileSdk 37
 
     defaultConfig {

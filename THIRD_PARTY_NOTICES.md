@@ -1,18 +1,18 @@
 # Third-Party Notices
 
-PlainNVR includes or downloads third-party software. Those components remain
-under their own licenses and are not relicensed under PlainNVR's GNU Affero
+Harpia NVR includes or downloads third-party software. Those components remain
+under their own licenses and are not relicensed under Harpia NVR's GNU Affero
 General Public License.
 
 ## go2rtc
 
-PlainNVR builds go2rtc 1.9.14 from checksum-verified source with updated
+Harpia NVR builds go2rtc 1.9.14 from checksum-verified source with updated
 dependency locks in `build/go2rtc`. The exact module versions and checksums
 are recorded there. Runtime notices are under `/usr/share/licenses/go2rtc`.
 
 Project: go2rtc  
 Upstream: https://github.com/AlexxIT/go2rtc  
-Version currently referenced by PlainNVR: 1.9.14
+Version currently referenced by Harpia NVR: 1.9.14
 License: MIT License
 
 Copyright (c) 2022 Alexey Khit
@@ -37,7 +37,7 @@ SOFTWARE.
 
 ## PyTapo protocol reference
 
-PlainNVR's local Tapo control helper is an independent, dependency-free Go
+Harpia NVR's local Tapo control helper is an independent, dependency-free Go
 implementation informed by the TPAP/SPAKE2+ protocol work in PyTapo. PyTapo is
 not included as a runtime dependency.
 
@@ -75,7 +75,7 @@ with the checksum in Dockerfile and the complete configure script in
 (CVE-2026-13858); it is the only source modification. This build
 uses LGPL version 3 (OpenSSL enabled; GPL/nonfree components disabled).
 The license and build configuration are included under
-`/usr/share/licenses/ffmpeg` and `/usr/share/plainnvr` in the image.
+`/usr/share/licenses/ffmpeg` and `/usr/share/harpia-nvr` in the image.
 Source and build scripts remain available at the linked upstream archive and
 in this repository for rebuilding or relinking FFmpeg.
 

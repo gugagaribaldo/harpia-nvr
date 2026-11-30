@@ -1,0 +1,1 @@
+../../../ios/HarpiaNVRiPhone/HarpiaNVRiPhone/NativeLiveSession.swift

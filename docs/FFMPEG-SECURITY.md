@@ -8,7 +8,7 @@ FFmpeg executable; a clean image scan cannot replace this review.
 The source archive is checksum-pinned in Dockerfile. `build/ffmpeg/configure.sh`
 starts with components disabled and explicitly enables camera features. Selected
 exclusions have build-time assertions; the full generated `config_components.h`
-is retained in the image under `/usr/share/plainnvr`. Components described as
+is retained in the image under `/usr/share/harpia-nvr`. Components described as
 excluded below are outside that allowlist (including dependencies checked in the
 compiled configuration). Common code that remains linked is reviewed separately.
 

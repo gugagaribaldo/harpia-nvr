@@ -21,7 +21,7 @@ For a normal home install, start with these choices:
 
 | Setting | Recommended value |
 | --- | --- |
-| Application Name | `plainnvr` |
+| Application Name | `harpia-nvr` |
 | Timezone | Your local timezone |
 | Recording Segment Seconds | `60` |
 | WebRTC Candidates | Leave blank for HLS-only use; for native iPhone WebRTC, use `TRUENAS-IP:PUBLISHED-WEBRTC-PORT` |
@@ -55,7 +55,7 @@ first, then add cameras later.
 
 ## Application Name
 
-This is the TrueNAS app instance name. The default `plainnvr` is good unless you
+This is the TrueNAS app instance name. The default `harpia-nvr` is good unless you
 plan to run more than one Harpia NVR instance.
 
 This name is only used by TrueNAS. It is not the camera name, server name, or

@@ -4,7 +4,7 @@ WORKDIR /src
 COPY build/tapoctl/ ./
 RUN go test ./... \
     && go list -deps . > /compiled-packages.txt \
-    && CGO_ENABLED=0 go build -mod=readonly -trimpath -o /plainnvr-tapoctl .
+    && CGO_ENABLED=0 go build -mod=readonly -trimpath -o /harpia-nvr-tapoctl .
 
 FROM golang:1.27.3-alpine3.24 AS go2rtc-build
 RUN apk add --no-cache curl \
@@ -41,14 +41,15 @@ FROM python:3.14-alpine3.24
 RUN apk add --no-cache 'zlib>=1.3.2-r1' ca-certificates tzdata libssl3 libcrypto3 \
     && python -m pip uninstall -y pip
 COPY --from=go2rtc-build /go2rtc /usr/local/bin/go2rtc
-COPY --from=tapoctl-build /plainnvr-tapoctl /usr/local/bin/plainnvr-tapoctl
+COPY --from=tapoctl-build /harpia-nvr-tapoctl /usr/local/bin/harpia-nvr-tapoctl
+COPY --from=tapoctl-build /harpia-nvr-tapoctl /usr/local/bin/plainnvr-tapoctl
 COPY --from=ffmpeg-build /opt/ffmpeg/bin /usr/local/bin/
 COPY --from=ffmpeg-build /src/COPYING.LGPLv3 /usr/share/licenses/ffmpeg/COPYING.LGPLv3
 COPY --from=go2rtc-build /licenses /usr/share/licenses/go2rtc/
-COPY --from=go2rtc-build /compiled-packages.txt /usr/share/plainnvr/go2rtc-compiled-packages.txt
-COPY --from=tapoctl-build /compiled-packages.txt /usr/share/plainnvr/tapoctl-compiled-packages.txt
-COPY --from=ffmpeg-build /src/config_components.h /usr/share/plainnvr/ffmpeg-config-components.h
-COPY build/ffmpeg/configure.sh /usr/share/plainnvr/ffmpeg-configure.sh
+COPY --from=go2rtc-build /compiled-packages.txt /usr/share/harpia-nvr/go2rtc-compiled-packages.txt
+COPY --from=tapoctl-build /compiled-packages.txt /usr/share/harpia-nvr/tapoctl-compiled-packages.txt
+COPY --from=ffmpeg-build /src/config_components.h /usr/share/harpia-nvr/ffmpeg-config-components.h
+COPY build/ffmpeg/configure.sh /usr/share/harpia-nvr/ffmpeg-configure.sh
 
 WORKDIR /app
 

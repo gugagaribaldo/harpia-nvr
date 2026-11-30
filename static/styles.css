@@ -813,7 +813,7 @@ small,
   background: #050706;
 }
 
-.wall-tile plainnvr-live-player {
+.wall-tile harpia-nvr-live-player {
   display: block;
   width: 100%;
   height: 100%;
@@ -822,7 +822,7 @@ small,
   transform-origin: center center;
 }
 
-.wall-tile plainnvr-live-player[hidden] {
+.wall-tile harpia-nvr-live-player[hidden] {
   display: none;
 }
 

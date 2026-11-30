@@ -24,7 +24,7 @@ class TapoControlTests(unittest.TestCase):
     @mock.patch.object(tapo_control.subprocess, "run")
     def test_secret_is_sent_over_stdin_not_argv(self, run):
         run.return_value = subprocess.CompletedProcess(
-            ["plainnvr-tapoctl"],
+            ["harpia-nvr-tapoctl"],
             0,
             b'{"ok":true,"transport":"tpap"}',
             b"",
@@ -47,7 +47,7 @@ class TapoControlTests(unittest.TestCase):
     @mock.patch.object(tapo_control.subprocess, "run")
     def test_stream_credentials_are_the_legacy_fallback(self, run):
         run.return_value = subprocess.CompletedProcess(
-            ["plainnvr-tapoctl"],
+            ["harpia-nvr-tapoctl"],
             0,
             b'{"ok":true}',
             b"",
@@ -100,7 +100,7 @@ class TapoControlTests(unittest.TestCase):
     @mock.patch.object(tapo_control.subprocess, "run")
     def test_helper_error_redacts_credentials(self, run):
         run.return_value = subprocess.CompletedProcess(
-            ["plainnvr-tapoctl"],
+            ["harpia-nvr-tapoctl"],
             1,
             (
                 b'{"ok":false,"error":'

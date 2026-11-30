@@ -7,7 +7,9 @@
     <script>
       (() => {
         try {
-          const saved = localStorage.getItem("plainnvr-theme");
+          const saved =
+            localStorage.getItem("harpia-nvr-theme") ||
+            localStorage.getItem("plainnvr-theme");
           const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
           document.documentElement.dataset.theme = saved || (systemDark ? "dark" : "light");
         } catch (_error) {
@@ -270,7 +272,7 @@
                 </div>
               </div>
               <div class="live-frame">
-                <plainnvr-live-player id="go2rtcLive" hidden></plainnvr-live-player>
+                <harpia-nvr-live-player id="go2rtcLive" hidden></harpia-nvr-live-player>
                 <div id="liveEmpty" class="empty">No live stream selected.</div>
               </div>
             </section>

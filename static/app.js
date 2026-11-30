@@ -39,11 +39,14 @@ const victureDirectActions = new Set([
 const zoomActions = new Set(["zoom_in", "zoom_out", "stop"]);
 
 const $ = (id) => document.getElementById(id);
-const themeStorageKey = "plainnvr-theme";
+const themeStorageKey = "harpia-nvr-theme";
+const legacyThemeStorageKey = "plainnvr-theme";
 
 function preferredTheme() {
   try {
-    const saved = localStorage.getItem(themeStorageKey);
+    const saved =
+      localStorage.getItem(themeStorageKey) ||
+      localStorage.getItem(legacyThemeStorageKey);
     if (saved === "dark" || saved === "light") return saved;
   } catch (_error) {
     return "light";
@@ -1426,7 +1429,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("copyHaYaml").addEventListener("click", () => copyValue("haYaml"));
   $("startLive").addEventListener("click", () => startLive());
   $("stopLive").addEventListener("click", stopLive);
-  $("go2rtcLive").addEventListener("plainnvr-stream-state", (event) => {
+  $("go2rtcLive").addEventListener("harpia-nvr-stream-state", (event) => {
     const player = $("go2rtcLive");
     if (!state.liveActive || state.liveBackend !== "go2rtc" || player.hidden) return;
     const camera = selectedLiveCamera();

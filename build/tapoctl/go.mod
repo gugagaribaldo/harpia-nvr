@@ -1,3 +1,3 @@
-module plainnvr.local/tapoctl
+module harpia-nvr.local/tapoctl
 
 go 1.24

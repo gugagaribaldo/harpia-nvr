@@ -23,7 +23,7 @@ func fail(err error) {
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--version" {
-		fmt.Println("plainnvr-tapoctl " + version)
+		fmt.Println("harpia-nvr-tapoctl " + version)
 		return
 	}
 	decoder := json.NewDecoder(io.LimitReader(os.Stdin, 64<<10))

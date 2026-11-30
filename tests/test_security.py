@@ -62,6 +62,36 @@ class RequestSafetyTests(unittest.TestCase):
             self.assertEqual(handler.ensure_same_origin(), expected)
         self.assertFalse(CapturedHandler({'Sec-Fetch-Site': 'cross-site'}).ensure_same_origin())
 
+    def test_session_cookie_prefers_harpia_and_accepts_legacy_cookie(self):
+        for cookie, expected in [
+            ("harpia_nvr_session=new", "new"),
+            ("plainnvr_session=legacy", "legacy"),
+            (
+                "plainnvr_session=legacy; harpia_nvr_session=new",
+                "new",
+            ),
+        ]:
+            with self.subTest(cookie=cookie):
+                handler = CapturedHandler({"Cookie": cookie})
+                self.assertEqual(handler.session_id(), expected)
+
+        handler = CapturedHandler()
+        cookies = handler.session_cookies("session-id")
+        self.assertIn(
+            (
+                "Set-Cookie",
+                "harpia_nvr_session=session-id",
+            ),
+            [(key, value.split(";", 1)[0]) for key, value in cookies],
+        )
+        self.assertIn(
+            (
+                "Set-Cookie",
+                "plainnvr_session=session-id",
+            ),
+            [(key, value.split(";", 1)[0]) for key, value in cookies],
+        )
+
     def test_json_head_errors_have_no_body(self):
         handler = CapturedHandler()
         handler.command = 'HEAD'
@@ -77,11 +107,18 @@ class RequestSafetyTests(unittest.TestCase):
                 self.assertEqual(handler.status, 404)
 
     def test_proxy_accepts_registered_camera_and_blocks_foreign_origin(self):
-        for headers, expected in [({'Upgrade': 'websocket'}, True), ({'Upgrade': 'websocket', 'Origin': 'http://evil', 'Host': 'nvr'}, False)]:
-            handler = CapturedHandler(headers)
-            with patch.object(server.go2rtc, 'running', return_value=True), patch.object(server.go2rtc, 'can_restream', return_value=True), patch.object(server.go2rtc, 'configure_camera', return_value=True), patch.object(server, 'get_camera', return_value={'id': 'abc', 'enabled': True}), patch.object(handler, 'proxy_go2rtc_websocket') as proxy:
-                handler.handle_go2rtc_proxy(urlparse('/go2rtc/api/ws?src=plainnvr_abc'))
-                self.assertEqual(proxy.called, expected)
+        for source in ("harpia_nvr_abc", "plainnvr_abc"):
+            for headers, expected in [({'Upgrade': 'websocket'}, True), ({'Upgrade': 'websocket', 'Origin': 'http://evil', 'Host': 'nvr'}, False)]:
+                with self.subTest(source=source, origin=headers.get("Origin")):
+                    handler = CapturedHandler(headers)
+                    with patch.object(server.go2rtc, 'running', return_value=True), patch.object(server.go2rtc, 'can_restream', return_value=True), patch.object(server.go2rtc, 'configure_camera', return_value=True), patch.object(server, 'get_camera', return_value={'id': 'abc', 'enabled': True}), patch.object(handler, 'proxy_go2rtc_websocket') as proxy:
+                        handler.handle_go2rtc_proxy(urlparse(f'/go2rtc/api/ws?src={source}'))
+                        self.assertEqual(proxy.called, expected)
+                        if expected:
+                            self.assertIn(
+                                "src=harpia_nvr_abc",
+                                proxy.call_args.args[0],
+                            )
 
     def test_hls_rejects_traversal_before_proxy(self):
         for path in ['../../config', '%2e%2e/config', 'unknown', 'playlist.m3u8/extra']:

@@ -13,22 +13,40 @@ recorder for RTSP cameras. It provides a web interface for camera setup,
 continuous or scheduled recording, retention cleanup, live monitoring,
 recording playback, ONVIF discovery, and PTZ control.
 
-## Attribution and license
+## License and attribution
 
-Harpia NVR is a fork of [PlainNVR](https://github.com/endless1233214/plainnvr)
-by endless1233214. It is distributed under the GNU Affero General Public
-License v3.0 or later (see [LICENSE](LICENSE)); versions of the original up to
-0.1.1 were MIT licensed. Original copyright notices, `SOURCE_NOTICE.txt` and
-`THIRD_PARTY_NOTICES.md` are preserved. As required by AGPLv3, the source code
-of this modified version, including all modifications, is available in this
-repository: <https://github.com/gugagaribaldo/harpia-nvr>. This project is not
-affiliated with or endorsed by the PlainNVR author, and the PlainNVR name and
-logo are not used here.
+Harpia NVR originated as a fork of
+[PlainNVR](https://github.com/endless1233214/plainnvr) and is now maintained as
+an independent project. It is distributed under the GNU Affero General Public
+License v3.0 or later; copyright, source, and third-party notices are preserved
+in [LICENSE](LICENSE), [SOURCE_NOTICE.txt](SOURCE_NOTICE.txt), and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Compatibility note: some internal identifiers (session cookie, stream names,
-database file name, browser storage keys, the `plainnvr-tapoctl` helper path,
-and mobile app folder/package names) still use the original `plainnvr` prefix so
-existing installations keep working.
+Compatibility note: Harpia-prefixed identifiers are now the default. The server
+continues to accept the legacy `plainnvr_session` cookie and `plainnvr_*` stream
+names during migration, and the Docker image retains a
+`plainnvr-tapoctl` alias. Browser and native app preferences are read from the
+legacy keys before being written under Harpia-prefixed keys. See the migration
+notes below before building custom integrations that depend on an old internal
+identifier.
+
+### Identifier migration
+
+- New server responses issue `harpia_nvr_session`; the server still accepts
+  `plainnvr_session` so existing browser sessions survive an upgrade.
+- go2rtc streams now use `harpia_nvr_<camera_id>`. The authenticated WebSocket
+  proxy translates the legacy `plainnvr_<camera_id>` spelling to the new stream.
+- Browser storage migrates on read: existing `plainnvr-*` preferences remain
+  usable and subsequent writes use `harpia-nvr-*`.
+- The iPhone and macOS apps keep their published bundle IDs, so updates retain
+  installed app data. Their legacy `PlainNVRServerAddress` preference is read
+  and copied to the new key the next time a connection is configured.
+- The container installs `harpia-nvr-tapoctl` and a legacy
+  `plainnvr-tapoctl` alias. Direct installations should update `TAPOCTL_BIN` or
+  copy the helper to the new path.
+
+The legacy spellings are migration compatibility paths, not the preferred
+contract. Remove dependencies on them before the next major release.
 
 Harpia NVR is a self-hosted network video recorder for RTSP cameras. It provides
 a web interface for camera setup, continuous or scheduled recording, retention
@@ -130,8 +148,9 @@ Open `http://localhost:8787`.
 The Docker image includes the pinned go2rtc version used by the project. Direct
 Python runs also need a `go2rtc` binary in `PATH` for live viewing and
 restream-based recording. Local Tapo controls additionally require the
-`plainnvr-tapoctl` helper built from `build/tapoctl`; set `TAPOCTL_BIN` when it
-is not installed at `/usr/local/bin/plainnvr-tapoctl`.
+`harpia-nvr-tapoctl` helper built from `build/tapoctl`; set `TAPOCTL_BIN` when it
+is not installed at `/usr/local/bin/harpia-nvr-tapoctl`. Existing images expose
+the old `plainnvr-tapoctl` path as a compatibility alias.
 
 The initial administrator can also be created non-interactively:
 
@@ -252,9 +271,8 @@ loopback, or link-local IP addresses.
 
 ### Optional apps and camera drivers
 
-Optional detection apps and camera drivers are cataloged separately in the
-[Harpia NVR OS Apps repository](https://github.com/endless1233214/plainnvr-os-apps).
-The core stays small; an app reads a Harpia NVR restream and posts typed events,
+Optional detection apps and camera drivers can be maintained separately. The
+core stays small; an app reads a Harpia NVR restream and posts typed events,
 while a driver provides isolated vendor capabilities. Apps do not receive the
 database, camera passwords, or Docker socket.
 
@@ -316,13 +334,13 @@ authentication when an integration requires a username and password.
 
 ## iPhone Companion App
 
-[`ios/PlainNVRiPhone`](ios/PlainNVRiPhone) contains the SwiftUI companion app.
+[`ios/HarpiaNVRiPhone`](ios/HarpiaNVRiPhone) contains the SwiftUI companion app.
 It supports authenticated server access, low-latency WebRTC with HLS fallback,
 camera audio, capability-aware PTZ controls, recorder controls, recording
 browsing, and MP4 sharing or saving.
 
 The app is also available through TestFlight. See the
-[iPhone app README](ios/PlainNVRiPhone/README.md) for the invite link, Xcode
+[iPhone app README](ios/HarpiaNVRiPhone/README.md) for the invite link, Xcode
 installation, and server/network requirements.
 
 ## Storage Estimate

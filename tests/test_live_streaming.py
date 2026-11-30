@@ -104,7 +104,7 @@ class WebRTCConfigTests(unittest.TestCase):
         config = server.Go2RTCManager()._config(log_level="debug")
         self.assertEqual(config["log"]["level"], "debug")
 
-    def test_plainnvr_event_level_threshold(self):
+    def test_event_level_threshold(self):
         with patch.object(server, "app_log_level", return_value="warn"):
             self.assertFalse(server.event_level_enabled("trace"))
             self.assertFalse(server.event_level_enabled("debug"))
@@ -146,7 +146,7 @@ class MediaHealthTests(unittest.TestCase):
         self.manager.stream_keys["abc"] = self.camera["rtsp_url"]
 
     def sample(self, now, video=10, audio=20, consumers=True, receiver_id=1):
-        response = {"plainnvr_abc": {
+        response = {"harpia_nvr_abc": {
             "producers": [{"receivers": [
                 {"id": receiver_id, "codec": {"codec_type": "video", "codec_name": "h264"}, "packets": video},
                 {"id": 2, "codec": {"codec_type": "audio", "codec_name": "aac"}, "packets": audio},

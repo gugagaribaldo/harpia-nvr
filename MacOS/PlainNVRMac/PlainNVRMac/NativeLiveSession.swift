@@ -1,1 +1,0 @@
-../../../ios/PlainNVRiPhone/PlainNVRiPhone/NativeLiveSession.swift

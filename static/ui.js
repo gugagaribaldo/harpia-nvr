@@ -8,8 +8,12 @@
     settings: "Settings",
   };
 
-  const wallCameraStorageKey = "plainnvr-live-wall-cameras";
-  const wallLayoutStorageKey = "plainnvr-live-wall-layout";
+  const wallCameraStorageKey = "harpia-nvr-live-wall-cameras";
+  const wallLayoutStorageKey = "harpia-nvr-live-wall-layout";
+  const legacyStorageKeys = {
+    [wallCameraStorageKey]: "plainnvr-live-wall-cameras",
+    [wallLayoutStorageKey]: "plainnvr-live-wall-layout",
+  };
   let activePage = "dashboard";
 
   function el(id) {
@@ -18,7 +22,12 @@
 
   function safeStorageGet(key) {
     try {
-      return localStorage.getItem(key);
+      return (
+        localStorage.getItem(key) ||
+        (legacyStorageKeys[key]
+          ? localStorage.getItem(legacyStorageKeys[key])
+          : null)
+      );
     } catch (_error) {
       return null;
     }
@@ -289,7 +298,7 @@
     tile.className = "wall-tile";
     tile.dataset.cameraId = camera.id;
     tile.innerHTML = `
-      <plainnvr-live-player hidden></plainnvr-live-player>
+      <harpia-nvr-live-player hidden></harpia-nvr-live-player>
       <div class="wall-tile-empty">Connecting…</div>
       <div class="wall-tile-header">
         <strong>${escapeHtml(camera.name)}</strong>
@@ -315,8 +324,8 @@
       tile.requestFullscreen?.();
     });
 
-    const player = tile.querySelector("plainnvr-live-player");
-    player.addEventListener("plainnvr-stream-state", (event) => {
+    const player = tile.querySelector("harpia-nvr-live-player");
+    player.addEventListener("harpia-nvr-stream-state", (event) => {
       const label = tile.querySelector(".wall-tile-state");
       const empty = tile.querySelector(".wall-tile-empty");
       const streamState = event.detail?.state;
@@ -345,7 +354,7 @@
 
   function syncWallTile(tile, camera) {
     tile.querySelector(".wall-tile-header strong").textContent = camera.name;
-    const player = tile.querySelector("plainnvr-live-player");
+    const player = tile.querySelector("harpia-nvr-live-player");
     const empty = tile.querySelector(".wall-tile-empty");
     const label = tile.querySelector(".wall-tile-state");
     const relay = state.relays?.[camera.id];
@@ -390,7 +399,7 @@
   function stopWallPlayers() {
     const wall = el("liveWall");
     if (!wall) return;
-    wall.querySelectorAll("plainnvr-live-player").forEach((player) => {
+    wall.querySelectorAll("harpia-nvr-live-player").forEach((player) => {
       player.stop?.();
       player.dataset.stream = "";
     });
@@ -414,7 +423,7 @@
         ? tile?.dataset.cameraId === cameraId
         : tile?.classList.contains("wall-tile-unassigned");
       if (!matches) {
-        tile?.querySelector("plainnvr-live-player")?.stop?.();
+        tile?.querySelector("harpia-nvr-live-player")?.stop?.();
         tile?.remove();
         tile = camera ? wallTile(camera) : emptyWallTile(index);
         tile.dataset.wallSlot = String(index);
@@ -424,7 +433,7 @@
     });
     wall.querySelectorAll(".wall-tile").forEach((tile) => {
       if (Number(tile.dataset.wallSlot) >= slots.length) {
-        tile.querySelector("plainnvr-live-player")?.stop?.();
+        tile.querySelector("harpia-nvr-live-player")?.stop?.();
         tile.remove();
       }
     });
@@ -475,7 +484,7 @@
     el("toggleRtspVisibility")?.addEventListener("click", revealStreamUrl);
 
     navigate(window.location.hash, { updateHash: false });
-    customElements.whenDefined("plainnvr-live-player").then(() => {
+    customElements.whenDefined("harpia-nvr-live-player").then(() => {
       if (activePage === "live") renderLiveWall();
     });
 

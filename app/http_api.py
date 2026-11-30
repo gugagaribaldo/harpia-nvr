@@ -129,11 +129,7 @@ def do_POST(handler, app):
         )
         handler.send_json(
             {"ok": True},
-            headers={
-                "Set-Cookie": (
-                    handler.expired_session_cookie()
-                )
-            },
+            headers=handler.expired_session_cookies(),
         )
         return
 
@@ -433,13 +429,7 @@ def handle_auth_setup(handler, app, payload):
             "username": username,
         },
         HTTPStatus.CREATED,
-        headers={
-            "Set-Cookie": (
-                handler.session_cookie(
-                    session_id
-                )
-            )
-        },
+        headers=handler.session_cookies(session_id),
     )
 
 
@@ -461,13 +451,7 @@ def handle_auth_login(handler, app, payload):
             "ok": True,
             "username": username,
         },
-        headers={
-            "Set-Cookie": (
-                handler.session_cookie(
-                    session_id
-                )
-            )
-        },
+        headers=handler.session_cookies(session_id),
     )
 
 
@@ -642,7 +626,7 @@ def handle_app_event(handler, app, payload):
     camera_id = str(payload.get("camera_id") or "").strip()
     event_type = str(payload.get("event_type") or "").strip().lower()
     state = str(payload.get("state") or "detected").strip().lower()
-    source = str(payload.get("source") or "plainnvr-app").strip()
+    source = str(payload.get("source") or "harpia-nvr-app").strip()
     allowed_types = {"motion", "person", "face", "vehicle", "sound"}
     if not re.fullmatch(r"[a-f0-9]{8,64}", camera_id):
         handler.send_error_json(
@@ -796,7 +780,7 @@ def handle_camera_compatibility(
         headers = {
             "Content-Disposition": (
                 "attachment; filename="
-                f'"plainnvr-{camera["slug"]}-'
+                f'"harpia-nvr-{camera["slug"]}-'
                 'compatibility.json"'
             )
         }
@@ -1094,7 +1078,7 @@ def handle_go2rtc_proxy(
     source = query.get("src", [""])
     match = (
         re.fullmatch(
-            r"plainnvr_([a-f0-9]+)",
+            r"(?:harpia_nvr|plainnvr)_([a-f0-9]+)",
             source[0],
         )
         if len(source) == 1
@@ -1142,7 +1126,11 @@ def handle_go2rtc_proxy(
     upstream_path = (
         "/api/ws?"
         + urlencode(
-            {"src": source[0]}
+            {
+                "src": app.go2rtc.stream_name(
+                    camera
+                )
+            }
         )
     )
     if (

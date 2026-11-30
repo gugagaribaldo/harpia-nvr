@@ -429,6 +429,10 @@ def camera_compatibility_report(
     report = {
         "schema_version": 1,
         "generated_at": iso_now(),
+        "harpia_nvr": {
+            "server": server_version,
+            "go2rtc": go2rtc.status(),
+        },
         "plainnvr": {
             "server": server_version,
             "go2rtc": go2rtc.status(),
