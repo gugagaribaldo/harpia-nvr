@@ -34,6 +34,7 @@ test("web shell uses the fixed dark blue steel theme", () => {
   assert.match(css, /--accent:\s*#5c8fc2/);
   assert.doesNotMatch(html, /id=["']themeToggle["']/);
   assert.match(html, /dataset\.theme\s*=\s*["']dark["']/);
+  assert.match(html, /class=["']brand-mark["'][^>]+src=["']\/favicon\.svg["']/);
 });
 
 test("index keeps every DOM id used by the existing app controller", () => {
