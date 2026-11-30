@@ -52,6 +52,7 @@ test("multi-camera live wall and camera picker are present", () => {
   assert.match(ui, /Position \$\{index \+ 1\}/);
   assert.match(ui, /Choose a camera for position \$\{index \+ 1\}/);
   assert.match(ui, /next\[slotIndex\] = ["']["']/);
+  assert.doesNotMatch(html, /Loading cameras/);
 });
 
 test("live wall exposes kiosk, fullscreen, paging, and focus controls", () => {

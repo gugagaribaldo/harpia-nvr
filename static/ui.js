@@ -462,6 +462,7 @@
   function stopWallPlayers() {
     const wall = el("liveWall");
     if (!wall) return;
+    wall.querySelector(".wall-empty")?.remove();
     wall.querySelectorAll("harpia-nvr-live-player").forEach((player) => {
       player.stop?.();
       player.dataset.stream = "";
