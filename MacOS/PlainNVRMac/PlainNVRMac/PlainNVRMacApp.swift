@@ -5,7 +5,7 @@ struct PlainNVRMacApp: App {
     @StateObject private var viewModel = PlainNVRViewModel()
 
     var body: some Scene {
-        WindowGroup("PlainNVR") {
+        WindowGroup("Harpia NVR") {
             MacContentView()
                 .environmentObject(viewModel)
                 .frame(minWidth: 980, minHeight: 640)

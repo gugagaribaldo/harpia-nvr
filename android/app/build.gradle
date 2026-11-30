@@ -5,7 +5,7 @@ android {
     compileSdk 37
 
     defaultConfig {
-        applicationId 'com.versarepair.plainnvr_companion'
+        applicationId 'br.harpia.nvr_companion'
         minSdk 26
         targetSdk 36
         versionCode 1

@@ -1,6 +1,6 @@
-# PlainNVR for Android (native companion)
+# Harpia NVR for Android (native companion)
 
-The Android app connects to an existing PlainNVR server. It uses the same
+The Android app connects to an existing Harpia NVR server. It uses the same
 session-cookie API as the iPhone app and does not talk directly to cameras.
 It provides a camera list, HLS live view, recording calendar and MP4 playback,
 recent events, recorder start/stop/restart, and camera-advertised PTZ actions.
@@ -30,7 +30,7 @@ emulator or connect a test device, then run:
 ```
 
 The test uses a temporary loopback HTTP fixture on the device. It does not
-connect to a production PlainNVR server.
+connect to a production Harpia NVR server.
 
 The unsigned-for-distribution debug APK is at
 `app/build/outputs/apk/debug/app-debug.apk`. It is signed with Android's local

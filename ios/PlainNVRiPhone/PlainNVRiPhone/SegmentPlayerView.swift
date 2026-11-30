@@ -53,7 +53,7 @@ struct SegmentPlayerView: View {
             .sheet(item: $shareItem) { item in
                 ShareSheet(activityItems: [item.url])
             }
-            .alert("PlainNVR", isPresented: messageBinding) {
+            .alert("Harpia NVR", isPresented: messageBinding) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(message ?? "")
@@ -427,7 +427,7 @@ struct LivePlayerView: View {
             return String(format: "%.3f", value)
         }
         // Deliberately omit media URLs, session tokens, and server addresses.
-        print("PlainNVR.Live event=\(event) elapsed=\(number(Date().timeIntervalSince(playbackOpenedAt)))"
+        print("Harpia NVR.Live event=\(event) elapsed=\(number(Date().timeIntervalSince(playbackOpenedAt)))"
             + " time=\(number(current)) buffer=\(number(bufferedEnd.map { $0 - current }))"
             + " edgeLag=\(number(seekableEnd.map { $0 - current })) rate=\(player.rate)"
             + " control=\(player.timeControlStatus.rawValue) wait=\(player.reasonForWaitingToPlay?.rawValue ?? "none")"

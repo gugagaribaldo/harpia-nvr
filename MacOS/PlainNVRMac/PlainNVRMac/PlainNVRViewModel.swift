@@ -106,7 +106,7 @@ final class PlainNVRViewModel: ObservableObject {
                 let trimmedUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !trimmedUsername.isEmpty, !password.isEmpty else {
                     connectionState = state.setupRequired ? .setupRequired : .signedOut
-                    errorMessage = "Enter your PlainNVR username and password."
+                    errorMessage = "Enter your Harpia NVR username and password."
                     return
                 }
 
@@ -139,11 +139,11 @@ final class PlainNVRViewModel: ObservableObject {
 
                 if state.authenticated {
                     try await refreshStatus(using: client)
-                    errorMessage = "PlainNVR is reachable and signed in."
+                    errorMessage = "Harpia NVR is reachable and signed in."
                 } else if state.setupRequired {
-                    errorMessage = "PlainNVR is reachable. Create the first account to continue."
+                    errorMessage = "Harpia NVR is reachable. Create the first account to continue."
                 } else {
-                    errorMessage = "PlainNVR is reachable. Sign in to continue."
+                    errorMessage = "Harpia NVR is reachable. Sign in to continue."
                 }
             } catch {
                 connectionState = .signedOut

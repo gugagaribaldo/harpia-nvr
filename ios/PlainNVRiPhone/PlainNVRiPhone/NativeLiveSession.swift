@@ -320,7 +320,7 @@ final class NativeLiveSession: NSObject, ObservableObject {
     private func diagnostic(_ event: String) {
         #if DEBUG
         guard ProcessInfo.processInfo.environment["PLAINNVR_STREAM_DIAGNOSTICS"] == "1" else { return }
-        print("PlainNVR.RTC event=\(event) elapsed=\(String(format: "%.3f", Date().timeIntervalSince(openedAt)))")
+        print("Harpia NVR.RTC event=\(event) elapsed=\(String(format: "%.3f", Date().timeIntervalSince(openedAt)))")
         #endif
     }
 }

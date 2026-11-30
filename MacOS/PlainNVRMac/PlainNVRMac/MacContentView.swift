@@ -16,7 +16,7 @@ struct MacContentView: View {
                 await viewModel.bootstrap()
             }
         }
-        .alert("PlainNVR", isPresented: Binding(
+        .alert("Harpia NVR", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }
         )) {
@@ -36,7 +36,7 @@ private struct MacSignInView: View {
                 .font(.system(size: 44))
                 .foregroundStyle(.blue)
             VStack(spacing: 6) {
-                Text("PlainNVR").font(.largeTitle.bold())
+                Text("Harpia NVR").font(.largeTitle.bold())
                 Text("Your cameras, in one place.").foregroundStyle(.secondary)
             }
             Form {
@@ -73,7 +73,7 @@ private struct MacMainView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $section) {
-                Section("PlainNVR") {
+                Section("Harpia NVR") {
                     Label("Live", systemImage: "dot.radiowaves.left.and.right")
                         .tag(MacSection.live)
                     Label("Cameras", systemImage: "video")
@@ -87,7 +87,7 @@ private struct MacMainView: View {
                 }
             }
             .listStyle(.sidebar)
-            .navigationTitle("PlainNVR")
+            .navigationTitle("Harpia NVR")
         } detail: {
             switch section ?? .live {
             case .live: MacLiveView()
@@ -154,7 +154,7 @@ private struct MacSettingsView: View {
                 Button("Sign Out") { Task { await viewModel.logout() } }
             }
             Section("About") {
-                Text("PlainNVR")
+                Text("Harpia NVR")
                 Text("Live playback prefers native WebRTC and falls back to HLS.")
                     .foregroundStyle(.secondary)
             }

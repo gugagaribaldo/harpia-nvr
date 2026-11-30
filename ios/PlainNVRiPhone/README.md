@@ -1,13 +1,13 @@
-# PlainNVR iPhone
+# Harpia NVR iPhone
 
-PlainNVR iPhone is a native SwiftUI companion app distributed as source in this
+Harpia NVR iPhone is a native SwiftUI companion app distributed as source in this
 repository. Xcode installs the app on a supported iPhone, and the app connects
-directly to a PlainNVR server over a local network, VPN, or other private
+directly to a Harpia NVR server over a local network, VPN, or other private
 connection.
 
 ## Features
 
-- Sign in with an existing PlainNVR account
+- Sign in with an existing Harpia NVR account
 - View camera status, recorder state, disk usage, and recorder events
 - Play low-latency WebRTC live video with HLS fallback
 - Mute or unmute camera audio during live playback
@@ -22,17 +22,12 @@ connection.
 
 ## Requirements
 
-- A running PlainNVR server reachable from the iPhone (0.1.3 or newer for WebRTC)
+- A running Harpia NVR server reachable from the iPhone (0.1.3 or newer for WebRTC)
 - A reachable published WebRTC media port for low-latency playback; HLS remains
   available when WebRTC is not reachable
 - A current Xcode installation with the required iOS platform
 - An Apple account selected as the project's signing team
-- Camera streams configured in the PlainNVR web interface
-
-## TestFlight
-
-PlainNVR - Companion is available on TestFlight:
-https://testflight.apple.com/join/m6RS5bnh
+- Camera streams configured in the Harpia NVR web interface
 
 ## Install With Xcode
 
@@ -41,15 +36,15 @@ https://testflight.apple.com/join/m6RS5bnh
 3. Open **Signing & Capabilities** and select an Apple development team.
 4. Connect a supported iPhone and select it as the run destination.
 5. Select **Run**.
-6. Enter the PlainNVR server address, such as
-   `http://PLAINNVR-HOST:8787`, and sign in.
+6. Enter the Harpia NVR server address, such as
+   `http://HARPIA-NVR-HOST:8787`, and sign in.
 
 If Xcode reports that the iOS platform is missing, install the matching platform
 from **Xcode Settings > Components**, then reopen the project.
 
 ## Server API
 
-The app uses PlainNVR's session-cookie authentication and these primary
+The app uses Harpia NVR's session-cookie authentication and these primary
 endpoints:
 
 - `GET /api/status` for cameras, recorder state, disk usage, events, and the

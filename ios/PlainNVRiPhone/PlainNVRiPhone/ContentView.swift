@@ -17,7 +17,7 @@ struct ContentView: View {
             }
         }
         .alert(
-            "PlainNVR",
+            "Harpia NVR",
             isPresented: Binding(
                 get: { viewModel.errorMessage != nil },
                 set: { isPresented in
@@ -81,7 +81,7 @@ struct SignInView: View {
                     .disabled(viewModel.isBusy)
                 }
             }
-            .navigationTitle("PlainNVR")
+            .navigationTitle("Harpia NVR")
             .toolbar {
                 if viewModel.isBusy {
                     ProgressView()
@@ -150,7 +150,7 @@ struct CamerasView: View {
                     }
                 }
             }
-            .navigationTitle("PlainNVR")
+            .navigationTitle("Harpia NVR")
             .toolbar {
                 Button {
                     Task { await viewModel.refreshAll() }

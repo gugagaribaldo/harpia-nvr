@@ -12,7 +12,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
-/** Only endpoints already implemented by PlainNVR's http_api.py are used here. */
+/** Only endpoints already implemented by Harpia NVR's http_api.py are used here. */
 final class PlainNvrApi {
     private final String origin;
     private String sessionCookie = "";
@@ -22,13 +22,13 @@ final class PlainNvrApi {
         if (!value.contains("://")) value = "http://" + value;
         URI uri;
         try { uri = URI.create(value); }
-        catch (IllegalArgumentException error) { throw new IllegalArgumentException("Invalid PlainNVR server address."); }
+        catch (IllegalArgumentException error) { throw new IllegalArgumentException("Invalid Harpia NVR server address."); }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!("http".equals(scheme) || "https".equals(scheme))
                 || uri.getHost() == null || uri.getHost().isEmpty()
                 || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null
                 || (uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath()))) {
-            throw new IllegalArgumentException("Enter a PlainNVR server address, without a path or credentials.");
+            throw new IllegalArgumentException("Enter a Harpia NVR server address, without a path or credentials.");
         }
         origin = scheme + "://" + uri.getRawAuthority();
     }
@@ -74,7 +74,7 @@ final class PlainNvrApi {
             String response = new String(output.toByteArray(), StandardCharsets.UTF_8);
             JSONObject json = response.isEmpty() ? new JSONObject() : new JSONObject(response);
             if (code < 200 || code >= 300) {
-                throw new IOException(json.optString("error", "PlainNVR returned HTTP " + code));
+                throw new IOException(json.optString("error", "Harpia NVR returned HTTP " + code));
             }
             return json;
         } finally {

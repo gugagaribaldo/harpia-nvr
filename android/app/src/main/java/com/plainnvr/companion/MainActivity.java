@@ -110,8 +110,8 @@ public final class MainActivity extends Activity {
     private void gap() { View view = new View(this); page.addView(view, new LinearLayout.LayoutParams(1, dp(16))); }
 
     private void showConnection() {
-        resetPage("Connect to PlainNVR");
-        note("Enter the address of your own PlainNVR server. Use HTTPS when connecting outside a trusted local network.");
+        resetPage("Connect to Harpia NVR");
+        note("Enter the address of your own Harpia NVR server. Use HTTPS when connecting outside a trusted local network.");
         serverField = input("https://nvr.example.com or http://192.168.1.x:8787",
                 getPreferences(MODE_PRIVATE).getString("server", ""));
         button("Connect", () -> {
@@ -128,7 +128,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showLogin(boolean setup) {
-        resetPage(setup ? "Create PlainNVR admin" : "Sign in to PlainNVR");
+        resetPage(setup ? "Create Harpia NVR admin" : "Sign in to Harpia NVR");
         note(api.origin());
         usernameField = input("Username", getPreferences(MODE_PRIVATE).getString("username", ""));
         passwordField = input("Password", "");
@@ -186,7 +186,7 @@ public final class MainActivity extends Activity {
 
     private void render() {
         if (status == null) { showConnection(); return; }
-        resetPage("PlainNVR");
+        resetPage("Harpia NVR");
         navigation();
         switch (tab) {
             case "Live": showLive(); break;

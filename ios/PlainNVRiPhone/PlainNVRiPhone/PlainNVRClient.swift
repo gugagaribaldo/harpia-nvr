@@ -9,13 +9,13 @@ enum PlainNVRClientError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidServerURL:
-            return "Enter a valid PlainNVR server URL."
+            return "Enter a valid Harpia NVR server URL."
         case .invalidResponse:
-            return "PlainNVR returned an invalid response."
+            return "Harpia NVR returned an invalid response."
         case .server(let message):
             return message
         case .emptyBody:
-            return "PlainNVR returned an empty response."
+            return "Harpia NVR returned an empty response."
         }
     }
 }
@@ -91,7 +91,7 @@ final class PlainNVRClient {
         if let lastOctet = host.split(separator: ".").last,
            host.split(separator: ".").count == 4,
            lastOctet == "0" || lastOctet == "255" {
-            throw PlainNVRClientError.server("\(host) looks like a network or broadcast address. Use the PlainNVR server IP, usually 192.168.1.172.")
+            throw PlainNVRClientError.server("\(host) looks like a network or broadcast address. Use the Harpia NVR server IP, usually 192.168.1.172.")
         }
 
         components.scheme = scheme
@@ -228,7 +228,7 @@ final class PlainNVRClient {
             throw PlainNVRClientError.invalidResponse
         }
         guard (200..<300).contains(httpResponse.statusCode) else {
-            throw PlainNVRClientError.server("PlainNVR returned HTTP \(httpResponse.statusCode).")
+            throw PlainNVRClientError.server("Harpia NVR returned HTTP \(httpResponse.statusCode).")
         }
 
         let destination = FileManager.default.temporaryDirectory
@@ -294,7 +294,7 @@ final class PlainNVRClient {
             if let serverError = try? decoder.decode(ServerErrorResponse.self, from: data) {
                 throw PlainNVRClientError.server(serverError.error)
             }
-            throw PlainNVRClientError.server("PlainNVR returned HTTP \(httpResponse.statusCode).")
+            throw PlainNVRClientError.server("Harpia NVR returned HTTP \(httpResponse.statusCode).")
         }
 
         guard !data.isEmpty else {
@@ -332,16 +332,16 @@ final class PlainNVRClient {
     private static func userFacingNetworkMessage(_ error: URLError, serverAddress: String) -> String {
         switch error.code {
         case .timedOut:
-            return "PlainNVR did not answer at \(serverAddress). Check the server IP and Wi-Fi, then try again."
+            return "Harpia NVR did not answer at \(serverAddress). Check the server IP and Wi-Fi, then try again."
         case .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed:
-            return "Could not reach PlainNVR at \(serverAddress)."
+            return "Could not reach Harpia NVR at \(serverAddress)."
         case .notConnectedToInternet:
-            return "This iPhone is offline. Connect to Wi-Fi or cellular, then try PlainNVR again."
+            return "This iPhone is offline. Connect to Wi-Fi or cellular, then try Harpia NVR again."
         case .networkConnectionLost:
             if isLocalNetworkAddress(serverAddress) {
-                return "iOS lost the local connection to PlainNVR at \(serverAddress). Make sure this iPhone is on the same Wi-Fi and that Settings > Privacy & Security > Local Network allows PlainNVR."
+                return "iOS lost the local connection to Harpia NVR at \(serverAddress). Make sure this iPhone is on the same Wi-Fi and that Settings > Privacy & Security > Local Network allows Harpia NVR."
             }
-            return "The network connection dropped while talking to PlainNVR."
+            return "The network connection dropped while talking to Harpia NVR."
         default:
             return error.localizedDescription
         }
