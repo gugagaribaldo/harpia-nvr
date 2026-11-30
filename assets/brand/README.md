@@ -1,18 +1,12 @@
-# PlainNVR Brand Assets
+# Harpia NVR Brand Assets
 
-This directory contains the reusable PlainNVR artwork for repository
-documentation and companion applications.
+The original PlainNVR name and artwork were removed from this fork, as required
+by the license. This directory contains placeholder Harpia NVR artwork
+(harpy eagle; black, white and grey with an amber accent).
 
 | Path | Purpose |
 | --- | --- |
-| `plainNVR_dark_1024.png` | Primary mark for dark backgrounds |
-| `plainNVR_light_1024.png` | Primary mark for light backgrounds |
-| `splash_screens/` | Launch artwork for light and dark appearances |
-| `macOS_dock_icons/` | Generated macOS application icon sizes |
-| `monochrome_icons/` | Single-color logo variants |
-| `sf_symbol_style_icons/` | Small camera, grid, and recording interface symbols |
-| `branding/plainNVR_branding_banner.png` | Wide repository and presentation banner |
+| `harpia-nvr-icon.svg` | Placeholder application icon, 512 x 512 viewBox |
 
-Use the primary marks when a full-size logo is appropriate. Use the monochrome
-or interface-symbol variants when the surrounding design controls color,
-contrast, or icon size.
+The application icons in the iOS, macOS and Android projects are raster
+renderings of this SVG. Replace them with final artwork when available.

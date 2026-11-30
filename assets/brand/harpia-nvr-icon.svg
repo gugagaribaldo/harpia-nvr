@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Harpia NVR">
+  <rect width="512" height="512" rx="112" fill="#111111"/>
+  <!-- crest -->
+  <polygon points="256,40 226,150 286,150" fill="#8A8A8A"/>
+  <polygon points="170,70 168,172 232,160" fill="#6B6B6B"/>
+  <polygon points="342,70 344,172 280,160" fill="#6B6B6B"/>
+  <polygon points="112,128 128,206 196,188" fill="#4D4D4D"/>
+  <polygon points="400,128 384,206 316,188" fill="#4D4D4D"/>
+  <!-- head -->
+  <ellipse cx="256" cy="282" rx="136" ry="146" fill="#E8E8E8"/>
+  <!-- facial disc -->
+  <ellipse cx="256" cy="292" rx="100" ry="106" fill="#B5B5B5"/>
+  <!-- eyes -->
+  <circle cx="206" cy="268" r="26" fill="#F5A300"/>
+  <circle cx="306" cy="268" r="26" fill="#F5A300"/>
+  <circle cx="210" cy="268" r="11" fill="#111111"/>
+  <circle cx="302" cy="268" r="11" fill="#111111"/>
+  <!-- brow -->
+  <polygon points="172,238 236,252 236,240 176,220" fill="#111111"/>
+  <polygon points="340,238 276,252 276,240 336,220" fill="#111111"/>
+  <!-- beak -->
+  <path d="M232 318 Q256 304 280 318 Q282 372 256 404 Q230 372 232 318 Z" fill="#F5A300"/>
+</svg>
