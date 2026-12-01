@@ -101,6 +101,7 @@ test("live wall exposes kiosk, fullscreen, paging, and focus controls", () => {
     "wallRotation",
     "openWallKiosk",
     "wallFullscreen",
+    "wallLogout",
     "wallExitFocus",
   ]) {
     assert.match(html, new RegExp(`id=["']${id}["']`));
@@ -112,6 +113,7 @@ test("live wall exposes kiosk, fullscreen, paging, and focus controls", () => {
   assert.match(ui, /location\.pathname === ["']\/wall["']/);
   assert.match(ui, /focusedWallCameraId/);
   assert.match(ui, /live-wall-active/);
+  assert.match(app, /\$\(["']wallLogout["']\)\.addEventListener\(["']click["'], logout\)/);
 });
 
 test("live wall hides native video controls and prioritizes the grid", () => {

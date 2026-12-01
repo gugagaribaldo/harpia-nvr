@@ -1435,6 +1435,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("setCameraTime").addEventListener("click", setCameraTime);
   $("refreshStatus").addEventListener("click", refreshStatus);
   $("logoutButton").addEventListener("click", logout);
+  $("wallLogout").addEventListener("click", logout);
   $("loadSegments").addEventListener("click", loadSegments);
   $("userForm").addEventListener("submit", saveUser);
   $("serverSettingsForm").addEventListener("submit", saveSettings);
