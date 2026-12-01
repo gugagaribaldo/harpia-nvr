@@ -601,11 +601,32 @@
       player.dataset.stream = stream;
       player.start(stream);
     }
+    const updateFit = () => fitWallVideo(player, tile);
+    if (player.video && !player.video.dataset.wallFitBound) {
+      player.video.dataset.wallFitBound = "true";
+      player.video.addEventListener("loadedmetadata", updateFit);
+      player.video.addEventListener("resize", updateFit);
+    }
+    updateFit();
 
     if (typeof applyMediaViewTransform === "function") {
       applyMediaViewTransform(player, camera, 1);
     }
     label.textContent = status.label;
+  }
+
+  function fitWallVideo(player, tile) {
+    const video = player?.video;
+    if (!video) return;
+    const tileRect = tile.getBoundingClientRect();
+    const videoAspect = video.videoWidth / video.videoHeight;
+    const tileAspect = tileRect.width / tileRect.height;
+    video.style.objectFit =
+      Number.isFinite(videoAspect)
+      && Number.isFinite(tileAspect)
+      && Math.abs(videoAspect - tileAspect) / videoAspect < 0.005
+        ? "cover"
+        : "contain";
   }
 
   function stopWallPlayers() {
@@ -629,6 +650,7 @@
     wall.dataset.layout = layoutId;
     wall.style.gridTemplateColumns = `repeat(${layout.columns}, minmax(0, 1fr))`;
     wall.style.gridTemplateRows = `repeat(${layout.rows}, minmax(0, 1fr))`;
+    fitWallToPanel(layout);
 
     const cameras = new Map((state.cameras || []).map((camera) => [String(camera.id), camera]));
     const slots = focusedWallCameraId
@@ -659,6 +681,20 @@
       }
     });
     updateWallControls();
+  }
+
+  function fitWallToPanel(layout = wallLayouts[currentWallLayout()]) {
+    const wall = el("liveWall");
+    const panel = wall?.closest(".live-wall-panel");
+    if (!wall || !panel || document.fullscreenElement === wall) return;
+    const availableWidth = panel.clientWidth;
+    const availableHeight = panel.clientHeight;
+    if (!availableWidth || !availableHeight) return;
+    const aspect = (layout.columns / layout.rows) * (16 / 9);
+    const width = Math.min(availableWidth, availableHeight * aspect);
+    const height = width / aspect;
+    wall.style.width = `${Math.floor(width)}px`;
+    wall.style.height = `${Math.floor(height)}px`;
   }
 
   function updateWallControls() {
@@ -850,6 +886,9 @@
         setKioskMode(false);
       }
     });
+    window.addEventListener("resize", () => {
+      renderLiveWall();
+    });
     document.addEventListener("keydown", (event) => {
       if ((event.key === "f" || event.key === "F") && kioskMode) {
         event.preventDefault();
@@ -871,11 +910,25 @@
 
   function updateWallFullscreenButton() {
     const button = el("wallFullscreen");
-    if (!button) return;
     const fullscreen = document.fullscreenElement
       || document.webkitFullscreenElement
       || document.msFullscreenElement;
-    button.textContent = fullscreen ? "Exit fullscreen" : "Fullscreen";
+    if (button) {
+      button.textContent = fullscreen ? "Exit fullscreen" : "Fullscreen";
+    }
+    if (fullscreen) {
+      const wall = el("liveWall");
+      if (wall) {
+        wall.style.width = "100%";
+        wall.style.height = "100%";
+      }
+    } else {
+      fitWallToPanel(
+        wallLayouts[
+          focusedWallCameraId ? "1x1" : currentWallLayout()
+        ],
+      );
+    }
   }
 
   window.plainNvrUi = {
@@ -884,6 +937,7 @@
     stopWallPlayers,
     wallLayouts,
     wallPageSlice,
+    fitWallToPanel,
   };
 
   document.addEventListener("DOMContentLoaded", init);

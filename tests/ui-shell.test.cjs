@@ -126,6 +126,10 @@ test("live wall hides native video controls and prioritizes the grid", () => {
   assert.match(ui, /features\.length === 0/);
   assert.match(css, /wall-tile harpia-nvr-live-player > video[\s\S]*object-fit: contain/);
   assert.match(css, /\.wall-tile-header[\s\S]*bottom: 0/);
+  assert.match(ui, /fitWallToPanel/);
+  assert.match(ui, /16 \/ 9/);
+  assert.match(ui, /fitWallVideo/);
+  assert.match(ui, /< 0\.005/);
 });
 
 test("refresh explicitly restarts live players before reloading status", () => {

@@ -772,7 +772,9 @@ small,
 
 .live-wall-panel {
   position: relative;
+  display: grid;
   overflow: hidden;
+  place-items: center;
   background: var(--video-bg);
 }
 
@@ -1161,8 +1163,7 @@ body.live-wall-active .live-wall-panel {
 }
 
 body.live-wall-active .live-wall {
-  width: 100%;
-  height: 100%;
+  margin: auto;
   min-height: 0;
   aspect-ratio: auto;
   padding: 0;
