@@ -219,8 +219,14 @@ mais câmeras que células, o mural oferece paginação e rotação opcional. Cl
 em uma célula para ampliá-la e pressione **Esc** para voltar à grade. O botão
 **Fullscreen** usa a Fullscreen API, inclusive a saída nativa com **Esc**.
 
-Para um monitor dedicado, abra `/wall?kiosk=1`. Essa URL mantém somente o mural
-e os controles aparecem quando o mouse passa sobre o topo. Na primeira interação,
+O Harpia NVR pode ser instalado como Progressive Web App em navegadores
+compatíveis. Depois da instalação ele abre em uma janela própria. O botão
+**Kiosk** oculta o menu lateral e amplia o mural dentro dessa janela, sem abrir
+nova aba nem acionar fullscreen do sistema. Pressione **Esc** ou **Sair do
+kiosk** na barra suspensa para restaurar a navegação.
+
+Para um monitor dedicado, a rota `/wall` inicia diretamente em kiosk. Os
+controles aparecem quando o mouse passa sobre o topo. Na primeira interação,
 use **Fullscreen**; navegadores não permitem solicitar fullscreen
 automaticamente sem uma ação do usuário. O modo kiosk paginará automaticamente
 quando necessário e reinicia jogadores que perderem o avanço do vídeo. Para um
@@ -233,7 +239,13 @@ available cells, the wall supports paging and optional automatic rotation.
 Click a tile to expand that camera, then press **Esc** to return to the grid.
 The **Fullscreen** button uses the Fullscreen API and native **Esc** exit.
 
-For a dedicated display, open `/wall?kiosk=1`. The route keeps only the wall;
+Harpia NVR can be installed as a Progressive Web App from a supported browser.
+After installation it opens in its own app window. The **Kiosk** button hides
+the application sidebar and expands the wall inside that window; it does not
+open a new tab or invoke operating-system fullscreen. Press **Esc** or select
+**Exit kiosk** from the hover toolbar to restore navigation.
+
+For a dedicated display, the `/wall` route starts directly in kiosk mode;
 controls appear when the pointer moves over the top. After opening it, press
 **Fullscreen** because browsers require a user gesture before entering
 fullscreen. Kiosk mode advances pages automatically and restarts wall players

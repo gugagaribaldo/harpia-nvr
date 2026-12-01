@@ -28,6 +28,20 @@ test("web pages use the Harpia icon as favicon", () => {
   assert.ok(fs.existsSync(path.join(root, "static", "favicon.svg")));
 });
 
+test("web app is installable and kiosk stays in the current window", () => {
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(root, "static", "manifest.webmanifest"), "utf8"),
+  );
+  const worker = fs.readFileSync(path.join(root, "static", "service-worker.js"), "utf8");
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.start_url, "/");
+  assert.match(worker, /serviceWorker|skipWaiting|clients\.claim/);
+  assert.match(html, /rel=["']manifest["'][^>]+href=["']\/manifest\.webmanifest["']/);
+  assert.match(ui, /setKioskMode\(!kioskMode\)/);
+  assert.match(ui, /^  function setKioskMode\(enabled\) \{/m);
+  assert.doesNotMatch(ui, /window\.open\(["']\/wall/);
+});
+
 test("web shell uses the fixed dark blue steel theme", () => {
   const css = fs.readFileSync(path.join(root, "static", "styles.css"), "utf8");
   assert.match(css, /--bg:\s*#0b1118/);

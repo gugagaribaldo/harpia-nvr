@@ -51,7 +51,8 @@
   let focusedWallCameraId = "";
   let wallRotationTimer = null;
   let wallWatchdogTimer = null;
-  const kioskMode = window.location.pathname === "/wall";
+  const kioskRoute = window.location.pathname === "/wall";
+  let kioskMode = kioskRoute;
 
   function el(id) {
     return document.getElementById(id);
@@ -722,6 +723,24 @@
     }
   }
 
+  function setKioskMode(enabled) {
+    kioskMode = Boolean(enabled);
+    document.body.classList.toggle("kiosk-wall", kioskMode);
+    const button = el("openWallKiosk");
+    if (button) {
+      button.textContent = kioskMode ? "Exit kiosk" : "Kiosk";
+      button.setAttribute(
+        "aria-pressed",
+        kioskMode ? "true" : "false",
+      );
+    }
+    if (kioskMode) {
+      navigate("live", { updateHash: false });
+    } else if (!kioskRoute) {
+      renderLiveWall();
+    }
+  }
+
   function startWallWatchdog() {
     if (wallWatchdogTimer) return;
     wallWatchdogTimer = setInterval(() => {
@@ -734,6 +753,7 @@
           player.dataset.lastMediaTime = String(player.video?.currentTime || 0);
           return;
         }
+
         const video = player.video;
         const mediaTime = video?.currentTime;
         const previousTime = Number(player.dataset.lastMediaTime || 0);
@@ -776,7 +796,7 @@
 
   function init() {
     if (kioskMode) {
-      document.body.classList.add("kiosk-wall");
+      setKioskMode(true);
       const page = document.querySelector('[data-page="live"]');
       if (page) page.hidden = false;
       activePage = "live";
@@ -814,7 +834,7 @@
     el("wallExitFocus")?.addEventListener("click", exitWallFocus);
     el("wallFullscreen")?.addEventListener("click", toggleWallFullscreen);
     el("openWallKiosk")?.addEventListener("click", () => {
-      window.open("/wall?kiosk=1", "_blank", "noopener");
+      setKioskMode(!kioskMode);
     });
     el("wallRotation")?.addEventListener("click", () => {
       safeStorageSet(wallRotationKey, rotationEnabled() ? "0" : "1");
@@ -823,7 +843,14 @@
     document.addEventListener("fullscreenchange", updateWallFullscreenButton);
     document.addEventListener("webkitfullscreenchange", updateWallFullscreenButton);
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && focusedWallCameraId) exitWallFocus();
+      if (event.key !== "Escape") return;
+      if (focusedWallCameraId) {
+        exitWallFocus();
+      } else if (kioskMode && !document.fullscreenElement) {
+        setKioskMode(false);
+      }
+    });
+    document.addEventListener("keydown", (event) => {
       if ((event.key === "f" || event.key === "F") && kioskMode) {
         event.preventDefault();
         toggleWallFullscreen();

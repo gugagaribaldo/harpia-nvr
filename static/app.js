@@ -1551,4 +1551,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("diskLine").textContent = error.message;
   });
   setInterval(loadStatus, 10000);
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/service-worker.js").catch(() => {});
+  }
 });

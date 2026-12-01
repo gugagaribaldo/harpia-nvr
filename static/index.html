@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Harpia NVR</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#0f1720" />
+    <link rel="apple-touch-icon" href="/pwa-icon-192.png" />
     <script>
       (() => {
         try {
@@ -159,7 +162,7 @@
                 <span id="wallPageStatus" class="wall-page-status">1 / 1</span>
                 <button id="wallNextPage" type="button" aria-label="Next wall page">Next</button>
                 <button id="wallRotation" type="button" aria-pressed="false">Rotate</button>
-                <button id="openWallKiosk" type="button">Kiosk</button>
+                <button id="openWallKiosk" type="button" aria-pressed="false">Kiosk</button>
                 <button id="wallFullscreen" type="button">Fullscreen</button>
                 <button id="wallExitFocus" type="button" hidden>Back to wall</button>
               </div>
