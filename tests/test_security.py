@@ -166,6 +166,16 @@ class RequestSafetyTests(unittest.TestCase):
     def test_favicon_is_public(self):
         handler = CapturedHandler()
         self.assertTrue(handler.is_public_path(urlparse("/favicon.svg")))
+        for path in (
+            "/manifest.webmanifest",
+            "/service-worker.js",
+            "/pwa-icon-192.png",
+            "/pwa-icon-512.png",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(
+                    handler.is_public_path(urlparse(path))
+                )
 
     def test_proxy_rejects_management_arbitrary_sources_and_duplicate_sources(self):
         for path in ['/go2rtc/api/config', '/go2rtc/api/streams', '/go2rtc/api/ws?src=exec:foo', '/go2rtc/api/ws?src=plainnvr_abc&src=exec:foo', '/go2rtc/api/ws?src=plainnvr_abc&dst=foo']:

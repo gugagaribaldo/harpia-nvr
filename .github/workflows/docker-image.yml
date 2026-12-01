@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      force_publish:
+        description: Re-publish an existing immutable version tag
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -120,8 +126,12 @@ jobs:
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/harpia-nvr
           VERSION: ${{ steps.version.outputs.version }}
+          FORCE_PUBLISH: ${{ inputs.force_publish || false }}
         run: |
-          if result="$(docker buildx imagetools inspect "$IMAGE:$VERSION" 2>&1)"; then
+          if [[ "$FORCE_PUBLISH" == "true" ]]; then
+            echo "::notice::Force publishing $IMAGE:$VERSION."
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          elif result="$(docker buildx imagetools inspect "$IMAGE:$VERSION" 2>&1)"; then
             echo "::notice::${IMAGE}:${VERSION} already exists; leaving its digest unchanged."
             echo "new=false" >> "$GITHUB_OUTPUT"
           elif [[ "$result" == *"not found"* || "$result" == *"manifest unknown"* ]]; then

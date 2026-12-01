@@ -772,7 +772,9 @@ small,
 
 .live-wall-panel {
   position: relative;
+  display: grid;
   overflow: hidden;
+  place-items: center;
   background: var(--video-bg);
 }
 
@@ -806,7 +808,7 @@ small,
 .wall-tile harpia-nvr-live-player > video {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .wall-tile harpia-nvr-live-player[hidden] {
@@ -816,16 +818,15 @@ small,
 .wall-tile-header {
   position: absolute;
   z-index: 4;
-  top: 0;
   right: 0;
-  left: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   padding: 9px 10px;
   color: #fff;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent);
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.76), transparent);
   pointer-events: none;
 }
 
@@ -1162,8 +1163,7 @@ body.live-wall-active .live-wall-panel {
 }
 
 body.live-wall-active .live-wall {
-  width: 100%;
-  height: 100%;
+  margin: auto;
   min-height: 0;
   aspect-ratio: auto;
   padding: 0;
@@ -1176,7 +1176,7 @@ body.live-wall-active .focus-panel {
 
 body.live-wall-active .wall-tile-header {
   padding: 6px 8px;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.62), transparent);
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.68), transparent);
 }
 
 body.live-wall-active .wall-tile-state {
