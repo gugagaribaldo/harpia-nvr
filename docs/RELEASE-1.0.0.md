@@ -14,6 +14,10 @@ Primeiro release estável do Harpia NVR após a conclusão do rebrand.
 - controles PTZ sobrepostos no hover, com movimento contínuo, Home e preset
   `main` atualizável;
 - tema escuro Blue Steel, favicon e logo Harpia no shell;
+- instalação como PWA em janela própria, com modo Kiosk interno e saída por
+  `Esc`;
+- mural ajustado à proporção das câmeras, sem barras ou cortes desnecessários,
+  e nomes no canto inferior direito;
 - perfis Administrador, Usuário/operador e Visualizador;
 - migração automática de contas existentes para Administrador;
 - proteção de backend por perfil, com dados de configuração ocultos de
@@ -44,6 +48,9 @@ First stable release of Harpia NVR after completing the rebrand.
 - Hover PTZ controls with continuous movement, Home, and an updateable `main`
   preset.
 - Dark Blue Steel theme, Harpia favicon, and sidebar logo.
+- Installable PWA with its own app window, in-window Kiosk mode, and `Esc` exit.
+- Aspect-fitted camera wall without unnecessary bars or cropping, with names
+  placed in the lower-right corner.
 - Administrator, User/operator, and Viewer profiles.
 - Existing accounts automatically migrate to Administrator.
 - Server-side profile authorization, including redacted viewer responses.
