@@ -994,6 +994,11 @@ small,
   background: var(--accent);
 }
 
+#wallLogout {
+  border-color: rgba(240, 141, 130, 0.42);
+  color: var(--danger);
+}
+
 .live-wall:fullscreen,
 .live-wall:-webkit-full-screen {
   width: 100vw;

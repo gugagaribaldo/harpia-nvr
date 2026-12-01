@@ -73,6 +73,8 @@ test("user management exposes role profiles and access-aware navigation", () => 
     assert.match(html, new RegExp(`value=["']${role}["']`));
   }
   assert.match(app, /applyAccessProfile/);
+  assert.match(app, /\["settings", "cameras"\]\.includes\(page\)/);
+  assert.match(ui, /\["settings", "cameras"\]\.includes\(next\)/);
   assert.match(app, /update_user_role|\/api\/users\//);
 });
 
@@ -101,6 +103,7 @@ test("live wall exposes kiosk, fullscreen, paging, and focus controls", () => {
     "wallRotation",
     "openWallKiosk",
     "wallFullscreen",
+    "wallLogout",
     "wallExitFocus",
   ]) {
     assert.match(html, new RegExp(`id=["']${id}["']`));
@@ -112,6 +115,7 @@ test("live wall exposes kiosk, fullscreen, paging, and focus controls", () => {
   assert.match(ui, /location\.pathname === ["']\/wall["']/);
   assert.match(ui, /focusedWallCameraId/);
   assert.match(ui, /live-wall-active/);
+  assert.match(app, /\$\(["']wallLogout["']\)\.addEventListener\(["']click["'], logout\)/);
 });
 
 test("live wall hides native video controls and prioritizes the grid", () => {

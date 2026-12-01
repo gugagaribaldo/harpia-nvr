@@ -8,25 +8,58 @@ interface web para cadastro de câmeras, gravação contínua ou agendada,
 retenção, visualização ao vivo, reprodução de gravações, descoberta ONVIF e
 controle PTZ. O projeto é licenciado sob a AGPLv3 (ou posterior).
 
+O Harpia NVR começou como fork do
+[PlainNVR](https://github.com/endless1233214/plainnvr). Mantivemos a base
+autohospedável e a compatibilidade necessária, mas direcionamos o desenvolvimento
+para uma experiência operacional mais completa: mural profissional, aplicação
+web instalável, modo kiosk, PTZ sobre o vídeo, controle de acesso por perfil e
+uma interface Blue Steel voltada para monitores e operação contínua. Não há
+afiliação ou endosso entre os projetos.
+
 **English:** Harpia NVR is a free, open-source, Brazilian-made network video
 recorder for RTSP cameras. It provides a web interface for camera setup,
 continuous or scheduled recording, retention cleanup, live monitoring,
 recording playback, ONVIF discovery, and PTZ control.
 
-Current release: **1.0.0**. See the
-[release notes](docs/RELEASE-1.0.0.md) for camera wall, kiosk, PTZ, theme, and
-role-based access highlights.
+Versão atual: **1.0.1**. Consulte as
+[notas da versão](docs/RELEASE-1.0.1.md).
 
-## License and attribution
+## O que foi aprimorado no Harpia NVR
 
-Harpia NVR originated as a fork of
-[PlainNVR](https://github.com/endless1233214/plainnvr) and is now maintained as
-an independent project. It is distributed under the GNU Affero General Public
-License v3.0 or later; copyright, source, and third-party notices are preserved
-in [LICENSE](LICENSE), [SOURCE_NOTICE.txt](SOURCE_NOTICE.txt), and
+Em relação à base original, esta evolução inclui:
+
+- mural de câmeras com grades 1x1, 2x2, 3x3, 4x4, 1+5 e 1+7;
+- paginação e rotação para ambientes com mais câmeras que células;
+- tela cheia real, foco por câmera e saída com `Esc`;
+- PWA instalável pelo navegador, abrindo como aplicativo em janela própria;
+- modo Kiosk que remove a navegação dentro da janela, sem confundir com
+  Fullscreen do sistema;
+- players com reconexão automática e visualização sem crop desnecessário;
+- nome das câmeras no canto inferior direito;
+- controles PTZ no hover: cima, baixo, esquerda, direita, Home e preset `main`;
+- possibilidade de salvar a posição principal da câmera;
+- tema escuro Blue Steel, favicon e identidade visual Harpia;
+- perfis Administrador, Usuário/operador e Visualizador;
+- logout no mural para todos os perfis;
+- operador sem permissão para cadastrar, editar ou excluir câmeras;
+- proteção no backend, não apenas na interface;
+- migração automática de bancos e sessões legadas;
+- build auditável, scan Trivy e imagens GHCR publicadas por CI.
+
+## Licença e atribuição
+
+Harpia NVR é um fork do
+[PlainNVR](https://github.com/endless1233214/plainnvr), criado por
+endless1233214. O projeto original deu a base do servidor, gravação e
+compatibilidade com câmeras. O Harpia NVR mantém hoje um desenvolvimento
+independente, com foco nas melhorias descritas acima.
+
+O projeto é distribuído sob a GNU Affero General Public License v3.0 ou
+posterior. Copyright, origem do código e avisos de terceiros são preservados em
+[LICENSE](LICENSE), [SOURCE_NOTICE.txt](SOURCE_NOTICE.txt) e
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Compatibility note: Harpia-prefixed identifiers are now the default. The server
+**Compatibilidade:** identificadores com o prefixo Harpia agora são o padrão. The server
 continues to accept the legacy `plainnvr_session` cookie and `plainnvr_*` stream
 names during migration, and the Docker image retains a
 `plainnvr-tapoctl` alias. Browser and native app preferences are read from the
@@ -172,8 +205,9 @@ profiles:
 
 - **Administrator:** full access, including users, settings, cameras, and
   recordings.
-- **User / operator:** manages cameras, PTZ, recorders, and playback, but cannot
-  change users or server settings.
+- **User / operator:** uses PTZ and camera controls, manages recorders, and
+  accesses playback, but cannot create, edit, or delete cameras, users, or
+  server settings.
 - **Viewer:** read-only access to live cameras. Camera URLs,
   credentials, diagnostics, and PTZ controls are not exposed.
 
@@ -181,7 +215,8 @@ Existing accounts are migrated to Administrator, preserving access after an
 upgrade. Harpia NVR always requires at least one administrator account.
 
 **Português (pt-BR):** administradores têm acesso total; usuários operacionais
-podem trabalhar com câmeras, PTZ, gravação e reprodução; visualizadores recebem
+podem operar PTZ, controles das câmeras, gravação e reprodução, sem cadastrar,
+editar ou excluir câmeras; visualizadores recebem
 acesso somente de leitura às câmeras ao vivo, sem credenciais, configuração
 ou controles. Contas existentes permanecem como administradores após a migração.
 
