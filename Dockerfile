@@ -41,7 +41,8 @@ RUN sed -i 's/\r$//' /configure.sh /test-mov-seek-bounds.sh \
 RUN sh /configure.sh
 
 FROM python:3.14-alpine3.24
-RUN apk add --no-cache 'zlib>=1.3.2-r1' ca-certificates tzdata libssl3 libcrypto3 \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates tzdata \
     && python -m pip uninstall -y pip
 COPY --from=go2rtc-build /go2rtc /usr/local/bin/go2rtc
 COPY --from=tapoctl-build /harpia-nvr-tapoctl /usr/local/bin/harpia-nvr-tapoctl
