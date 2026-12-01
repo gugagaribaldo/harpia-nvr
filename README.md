@@ -172,8 +172,9 @@ profiles:
 
 - **Administrator:** full access, including users, settings, cameras, and
   recordings.
-- **User / operator:** manages cameras, PTZ, recorders, and playback, but cannot
-  change users or server settings.
+- **User / operator:** uses PTZ and camera controls, manages recorders, and
+  accesses playback, but cannot create, edit, or delete cameras, users, or
+  server settings.
 - **Viewer:** read-only access to live cameras. Camera URLs,
   credentials, diagnostics, and PTZ controls are not exposed.
 
@@ -181,7 +182,8 @@ Existing accounts are migrated to Administrator, preserving access after an
 upgrade. Harpia NVR always requires at least one administrator account.
 
 **Português (pt-BR):** administradores têm acesso total; usuários operacionais
-podem trabalhar com câmeras, PTZ, gravação e reprodução; visualizadores recebem
+podem operar PTZ, controles das câmeras, gravação e reprodução, sem cadastrar,
+editar ou excluir câmeras; visualizadores recebem
 acesso somente de leitura às câmeras ao vivo, sem credenciais, configuração
 ou controles. Contas existentes permanecem como administradores após a migração.
 

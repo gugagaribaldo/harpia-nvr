@@ -227,6 +227,35 @@ class NvrHandler(SimpleHTTPRequestHandler):
                     "Administrator access required.",
                 )
                 return False
+            camera_configuration = (
+                parsed.path == "/api/cameras"
+                and self.command == "POST"
+            ) or (
+                re.fullmatch(
+                    r"/api/cameras/[a-f0-9]+",
+                    parsed.path,
+                )
+                and self.command in ("PUT", "DELETE")
+            ) or (
+                parsed.path in (
+                    "/api/test-stream",
+                    "/api/onvif/discover",
+                )
+                and self.command == "POST"
+            ) or (
+                re.fullmatch(
+                    r"/api/cameras/[a-f0-9]+/"
+                    r"onvif/discover",
+                    parsed.path,
+                )
+                and self.command == "POST"
+            )
+            if role == "user" and camera_configuration:
+                self.send_error_json(
+                    HTTPStatus.FORBIDDEN,
+                    "Administrators manage camera configuration.",
+                )
+                return False
             if (
                 role == "viewer"
                 and self.command not in ("GET", "HEAD")

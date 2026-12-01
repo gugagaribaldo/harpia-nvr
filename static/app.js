@@ -811,10 +811,16 @@ function applyAccessProfile() {
     const page = button.dataset.pageTarget;
     button.hidden =
       (role === "viewer" && page !== "live")
-      || (role === "user" && page === "settings");
+      || (role === "user" && ["settings", "cameras"].includes(page));
   });
   if (role === "viewer" && window.plainNvrUi) {
     window.plainNvrUi.navigate("live", { updateHash: true });
+  } else if (
+    role === "user"
+    && ["#settings", "#cameras"].includes(window.location.hash)
+    && window.plainNvrUi
+  ) {
+    window.plainNvrUi.navigate("dashboard", { updateHash: true });
   }
 }
 

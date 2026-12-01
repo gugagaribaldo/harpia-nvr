@@ -73,6 +73,8 @@ test("user management exposes role profiles and access-aware navigation", () => 
     assert.match(html, new RegExp(`value=["']${role}["']`));
   }
   assert.match(app, /applyAccessProfile/);
+  assert.match(app, /\["settings", "cameras"\]\.includes\(page\)/);
+  assert.match(ui, /\["settings", "cameras"\]\.includes\(next\)/);
   assert.match(app, /update_user_role|\/api\/users\//);
 });
 
