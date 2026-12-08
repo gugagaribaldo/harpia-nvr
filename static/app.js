@@ -7,7 +7,7 @@ const state = {
   users: [],
   username: "",
   role: "admin",
-  coverage: {},
+  capabilities: [],
   disk: {},
   events: [],
   selectedCameraId: "",
@@ -139,8 +139,10 @@ function applyScheduleToForm(schedule) {
 function cameraHaUrls(camera) {
   const base = window.location.origin;
   const params = new URLSearchParams();
-  if (state.streamToken) {
-    params.set("token", state.streamToken);
+  // Home Assistant needs a long-lived credential: the integration token, which
+  // only opens /live/ and /ha/. The per-user stream token expires.
+  if (state.integrationToken) {
+    params.set("token", state.integrationToken);
   }
   const query = params.toString();
   return {
@@ -479,86 +481,6 @@ function renderCameras() {
   });
 }
 
-function renderPlaybackCameras() {
-  const select = $("playbackCamera");
-  const current = select.value;
-  select.innerHTML = "";
-  state.cameras.forEach((camera) => {
-    const option = document.createElement("option");
-    option.value = camera.id;
-    option.textContent = camera.name;
-    select.appendChild(option);
-  });
-  if (state.cameras.some((camera) => camera.id === current)) {
-    select.value = current;
-  } else if (state.cameras.length) {
-    select.value = state.cameras[0].id;
-  }
-  applyPlaybackViewTransform();
-}
-
-function renderCoverage() {
-  const cameraId = $("playbackCamera").value;
-  const summary = state.coverage[cameraId];
-  const target = $("coverageSummary");
-  if (!cameraId) {
-    target.className = "coverage-summary empty";
-    target.textContent = "No camera selected.";
-    return;
-  }
-  if (!summary) {
-    target.className = "coverage-summary empty";
-    target.textContent = "No recording summary loaded.";
-    return;
-  }
-  if (!summary.count) {
-    target.className = "coverage-summary empty";
-    target.textContent = `No saved recordings yet. Retention is ${summary.retention_days} days.`;
-    return;
-  }
-
-  target.className = "coverage-summary";
-  const dates = summary.dates || [];
-  const currentDate = $("playbackDate").value;
-  const dateButtons = dates
-    .slice(-14)
-    .reverse()
-    .map((date) => {
-      const active = date === currentDate ? " active" : "";
-      return `<button class="date-chip${active}" type="button" data-date="${date}">${formatDate(date)}</button>`;
-    })
-    .join("");
-  target.innerHTML = `
-    <div>
-      Saved ${formatTime(summary.oldest)} to ${formatTime(summary.newest)}
-      <span>${summary.count} segments</span>
-      <span>${formatBytes(summary.total_size)}</span>
-      <span>${summary.retention_days}d retention</span>
-    </div>
-    <div class="date-chips">${dateButtons}</div>
-  `;
-  target.querySelectorAll("[data-date]").forEach((button) => {
-    button.addEventListener("click", () => {
-      $("playbackDate").value = button.dataset.date;
-      renderCoverage();
-      loadSegments().catch((error) => {
-        $("segments").innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
-      });
-    });
-  });
-}
-
-async function loadCoverage() {
-  const cameraId = $("playbackCamera").value;
-  if (!cameraId) {
-    renderCoverage();
-    return;
-  }
-  const data = await api(`/api/coverage?camera_id=${encodeURIComponent(cameraId)}`);
-  state.coverage[cameraId] = data.coverage;
-  renderCoverage();
-}
-
 function renderLiveCameras() {
   const select = $("liveCamera");
   const current = state.liveCameraId || select.value;
@@ -592,11 +514,6 @@ function renderLiveCameras() {
 
 function selectedLiveCamera() {
   const cameraId = $("liveCamera").value || state.liveCameraId;
-  return state.cameras.find((item) => item.id === cameraId) || null;
-}
-
-function selectedPlaybackCamera() {
-  const cameraId = $("playbackCamera").value;
   return state.cameras.find((item) => item.id === cameraId) || null;
 }
 
@@ -724,23 +641,67 @@ async function sendTapoControl(control, value) {
   }
 }
 
-function renderEvents(events) {
-  const target = $("events");
-  if (!events.length) {
-    target.innerHTML = '<div class="empty">No recorder events yet.</div>';
-    return;
+const ROLE_LABELS = { admin: "Administrator", user: "User / operator", viewer: "Viewer" };
+
+async function userAction(path, options, message) {
+  $("usersState").textContent = "Working…";
+  try {
+    const result = await api(path, options);
+    $("usersState").textContent = message(result || {});
+    await loadStatus();
+  } catch (error) {
+    $("usersState").textContent = error.message;
   }
-  target.innerHTML = "";
-  events.forEach((event) => {
-    const row = document.createElement("div");
-    row.className = "event";
-    row.innerHTML = `
-      <time>${formatTime(event.created_at)}</time>
-      <span class="chip ${event.level === "error" ? "off" : event.level === "warn" ? "warn" : "ok"}">${escapeHtml(event.level)}</span>
-      <span>${escapeHtml(event.message)}</span>
-    `;
-    target.appendChild(row);
+}
+
+function userCameraEditor(user) {
+  const editor = document.createElement("form");
+  editor.className = "user-camera-editor";
+  editor.hidden = true;
+  const all = document.createElement("label");
+  all.className = "check-row";
+  const allBox = document.createElement("input");
+  allBox.type = "checkbox";
+  allBox.checked = user.camera_scope !== "selected";
+  all.append(allBox, document.createTextNode(" All cameras, including ones added later"));
+  const list = document.createElement("div");
+  list.className = "user-camera-list";
+  const selected = new Set(user.camera_ids || []);
+  state.cameras.forEach((camera) => {
+    const row = document.createElement("label");
+    row.className = "check-row";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = camera.id;
+    box.checked = selected.has(camera.id);
+    row.append(box, document.createTextNode(` ${camera.name}`));
+    list.appendChild(row);
   });
+  const sync = () => {
+    list.querySelectorAll("input").forEach((box) => {
+      box.disabled = allBox.checked;
+    });
+  };
+  allBox.addEventListener("change", sync);
+  sync();
+  const save = document.createElement("button");
+  save.type = "submit";
+  save.className = "primary-button";
+  save.textContent = "Save camera access";
+  editor.append(all, list, save);
+  editor.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const ids = [...list.querySelectorAll("input:checked")].map((box) => box.value);
+    userAction(
+      `/api/users/${encodeURIComponent(user.username)}/cameras`,
+      {
+        method: "PUT",
+        body: JSON.stringify(allBox.checked ? { all_cameras: true } : { camera_ids: ids }),
+      },
+      () => "Camera access saved",
+    );
+  });
+  return editor;
 }
 
 function renderUsers() {
@@ -754,10 +715,16 @@ function renderUsers() {
     const row = document.createElement("div");
     row.className = "user-row";
     const isCurrent = user.username === state.username;
+    const name = encodeURIComponent(user.username);
+    const scope = user.role === "admin"
+      ? "all cameras"
+      : user.camera_scope === "selected"
+        ? `${(user.camera_ids || []).length} camera(s)`
+        : "all cameras";
     row.innerHTML = `
-      <div>
+      <div class="user-summary">
         <strong>${escapeHtml(user.username)}</strong>
-        <span>${isCurrent ? "current user · " : `created ${formatTime(user.created_at)} · `}<strong>${escapeHtml(user.role)}</strong></span>
+        <span>${isCurrent ? "current user" : `created ${formatTime(user.created_at)}`} · ${escapeHtml(ROLE_LABELS[user.role] || user.role)} · ${escapeHtml(scope)}${user.totp_enabled ? ' · <span class="chip ok">2FA</span>' : ""}</span>
       </div>
       <div class="user-actions">
         <label>
@@ -768,30 +735,53 @@ function renderUsers() {
             <option value="viewer">Viewer</option>
           </select>
         </label>
-        <button class="danger" type="button" ${isCurrent ? "disabled" : ""}>Delete</button>
+        <button type="button" data-user-action="cameras" ${user.role === "admin" ? "disabled" : ""}>Cameras</button>
+        <button type="button" data-user-action="password">Reset password</button>
+        <button type="button" data-user-action="sessions">Sign out</button>
+        <button type="button" data-user-action="totp" ${user.totp_enabled ? "" : "hidden"}>Reset 2FA</button>
+        <button class="danger" type="button" data-user-action="delete" ${isCurrent ? "disabled" : ""}>Delete</button>
       </div>
     `;
+    const editor = userCameraEditor(user);
+    row.appendChild(editor);
     const roleSelect = row.querySelector(".user-role-select");
     roleSelect.value = user.role || "admin";
-    roleSelect.addEventListener("change", async () => {
-      $("usersState").textContent = "Updating...";
-      try {
-        await api(`/api/users/${encodeURIComponent(user.username)}`, {
-          method: "PUT",
-          body: JSON.stringify({ role: roleSelect.value }),
-        });
-        $("usersState").textContent = "Updated";
-        await loadStatus();
-      } catch (error) {
-        roleSelect.value = user.role;
-        $("usersState").textContent = error.message;
-      }
+    roleSelect.disabled = isCurrent;
+    roleSelect.addEventListener("change", () => {
+      userAction(
+        `/api/users/${name}`,
+        { method: "PUT", body: JSON.stringify({ role: roleSelect.value }) },
+        (result) => `Role updated${result.sessions_revoked ? `; ${result.sessions_revoked} session(s) signed out` : ""}`,
+      );
     });
-    row.querySelector("button").addEventListener("click", async () => {
-      if (!window.confirm(`Delete user ${user.username}?`)) return;
-      await api(`/api/users/${encodeURIComponent(user.username)}`, { method: "DELETE" });
-      $("usersState").textContent = "Deleted";
-      await loadStatus();
+    const actions = {
+      cameras: () => {
+        editor.hidden = !editor.hidden;
+      },
+      password: () => {
+        const password = window.prompt(`New password for ${user.username} (at least 12 characters):`);
+        if (!password) return;
+        userAction(
+          `/api/users/${name}/password`,
+          { method: "PUT", body: JSON.stringify({ password }) },
+          (result) => `Password reset; ${result.sessions_revoked || 0} session(s) signed out`,
+        );
+      },
+      sessions: () => {
+        if (!window.confirm(`Sign ${user.username} out everywhere${isCurrent ? " except this browser" : ""}?`)) return;
+        userAction(`/api/users/${name}/sessions/revoke`, { method: "POST" }, (result) => `${result.sessions_revoked || 0} session(s) signed out`);
+      },
+      totp: () => {
+        if (!window.confirm(`Turn off two-factor sign-in for ${user.username}?`)) return;
+        userAction(`/api/users/${name}/totp/reset`, { method: "POST" }, () => "Two-factor sign-in reset");
+      },
+      delete: () => {
+        if (!window.confirm(`Delete user ${user.username}?`)) return;
+        userAction(`/api/users/${name}`, { method: "DELETE" }, () => "Deleted");
+      },
+    };
+    row.querySelectorAll("[data-user-action]").forEach((button) => {
+      button.addEventListener("click", () => actions[button.dataset.userAction]());
     });
     target.appendChild(row);
   });
@@ -804,23 +794,46 @@ function renderSettings() {
   $("logLevel").value = String(state.settings.log_level || "info").toLowerCase();
 }
 
+const PAGE_CAPABILITY = {
+  dashboard: "view_recordings",
+  live: "view_live",
+  recordings: "view_recordings",
+  events: "view_recordings",
+  cameras: "manage_cameras",
+  audit: "view_audit",
+  settings: "manage_settings",
+  account: "self",
+};
+
+function can(capability) {
+  return (state.capabilities || []).includes(capability);
+}
+
+function pageAllowed(page) {
+  // Before the first status load every page stays reachable; the server
+  // enforces access regardless of what the navigation shows.
+  if (!(state.capabilities || []).length) return true;
+  return can(PAGE_CAPABILITY[page] || "manage_settings");
+}
+
+function defaultPage() {
+  return pageAllowed("dashboard") ? "dashboard" : "live";
+}
+
 function applyAccessProfile() {
   const role = state.role || "viewer";
   document.body.dataset.userRole = role;
   document.querySelectorAll("[data-page-target]").forEach((button) => {
-    const page = button.dataset.pageTarget;
-    button.hidden =
-      (role === "viewer" && page !== "live")
-      || (role === "user" && ["settings", "cameras"].includes(page));
+    button.hidden = !pageAllowed(button.dataset.pageTarget);
   });
-  if (role === "viewer" && window.plainNvrUi) {
-    window.plainNvrUi.navigate("live", { updateHash: true });
-  } else if (
-    role === "user"
-    && ["#settings", "#cameras"].includes(window.location.hash)
-    && window.plainNvrUi
-  ) {
-    window.plainNvrUi.navigate("dashboard", { updateHash: true });
+  document.querySelectorAll("[data-capability]").forEach((element) => {
+    element.hidden = !can(element.dataset.capability);
+  });
+  const current = String(window.location.hash || "").replace(/^#/, "").split("?")[0];
+  if (current && !pageAllowed(current) && window.harpiaNvrUi) {
+    window.harpiaNvrUi.navigate(defaultPage(), { updateHash: true });
+  } else if (!current && !pageAllowed("dashboard") && window.harpiaNvrUi) {
+    window.harpiaNvrUi.navigate("live", { updateHash: true });
   }
 }
 
@@ -829,6 +842,18 @@ function updateDiskLine(disk) {
   const total = formatBytes(disk.total);
   const free = formatBytes(disk.free);
   $("diskLine").textContent = `${used} used of ${total}; ${free} free`;
+}
+
+async function loadIntegrationToken() {
+  if (!can("manage_settings") || !state.settings.home_assistant_enabled) {
+    state.integrationToken = "";
+    return;
+  }
+  try {
+    state.integrationToken = (await api("/api/settings/integration-token")).token || "";
+  } catch {
+    state.integrationToken = "";
+  }
 }
 
 async function loadStatus() {
@@ -841,20 +866,21 @@ async function loadStatus() {
   state.users = data.users || [];
   state.username = data.username || "";
   state.role = data.role || "viewer";
+  state.capabilities = data.capabilities || [];
   state.streamToken = data.stream_token || "";
   state.disk = data.disk || {};
   state.events = data.events || [];
+  state.statusLoadedAt = Date.now();
+  await loadIntegrationToken();
   updateDiskLine(state.disk);
   renderCameras();
   renderLiveCameras();
-  renderPlaybackCameras();
-  renderCoverage();
-  renderEvents(data.events);
   renderSettings();
   renderUsers();
   applyAccessProfile();
   syncLiveHealth();
-  window.plainNvrUi?.render?.();
+  window.harpiaNvrUi?.render?.();
+  document.dispatchEvent(new CustomEvent("harpia:status", { detail: data }));
 }
 
 async function refreshStatus() {
@@ -862,7 +888,7 @@ async function refreshStatus() {
   const restartFocusedPlayer = state.liveActive;
   button.disabled = true;
   button.textContent = "Refreshing…";
-  window.plainNvrUi?.stopWallPlayers?.();
+  window.harpiaNvrUi?.stopWallPlayers?.();
   if (restartFocusedPlayer) stopLiveMedia();
   try {
     await loadStatus();
@@ -1004,39 +1030,6 @@ async function setCameraTime() {
   }
 }
 
-async function loadSegments() {
-  const cameraId = $("playbackCamera").value;
-  if (!cameraId) {
-    $("segments").innerHTML = '<div class="empty">No camera selected.</div>';
-    return;
-  }
-  const date = $("playbackDate").value || today();
-  $("playbackDate").value = date;
-  const data = await api(`/api/segments?camera_id=${encodeURIComponent(cameraId)}&date=${encodeURIComponent(date)}`);
-  const target = $("segments");
-  $("segmentCount").textContent = `${data.segments.length} segments`;
-  if (!data.segments.length) {
-    target.innerHTML = '<div class="empty">No recordings for this date.</div>';
-    return;
-  }
-  target.innerHTML = "";
-  data.segments.forEach((segment) => {
-    const row = document.createElement("div");
-    row.className = "segment";
-    row.innerHTML = `
-      <time>${formatTime(segment.start)}</time>
-      <span>${formatBytes(segment.size)}</span>
-      <button type="button">Play</button>
-    `;
-    row.querySelector("button").addEventListener("click", () => {
-      applyPlaybackViewTransform();
-      $("player").src = segment.url;
-      $("player").play().catch(() => {});
-    });
-    target.appendChild(row);
-  });
-}
-
 async function saveUser(event) {
   event.preventDefault();
   $("usersState").textContent = "Adding...";
@@ -1073,6 +1066,7 @@ async function saveSettings(event) {
     });
     state.settings = result.settings || state.settings;
     renderSettings();
+    await loadIntegrationToken();
     renderHaPanel(state.cameras.find((camera) => camera.id === $("cameraId").value));
     $("settingsState").textContent = "Saved";
   } catch (error) {
@@ -1329,10 +1323,6 @@ function applyLiveViewTransform() {
   });
 }
 
-function applyPlaybackViewTransform() {
-  applyMediaViewTransform($("player"), selectedPlaybackCamera(), 1);
-}
-
 function applyDigitalZoom() {
   applyLiveViewTransform();
 }
@@ -1411,7 +1401,6 @@ function escapeHtml(value) {
 
 document.addEventListener("DOMContentLoaded", () => {
   applyTheme();
-  $("playbackDate").value = today();
   $("cameraForm").addEventListener("submit", saveCamera);
   $("cameraForm").addEventListener("invalid", maskRtspUrl, true);
   $("ptzType").addEventListener("change", updatePtzFormHints);
@@ -1442,7 +1431,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("refreshStatus").addEventListener("click", refreshStatus);
   $("logoutButton").addEventListener("click", logout);
   $("wallLogout").addEventListener("click", logout);
-  $("loadSegments").addEventListener("click", loadSegments);
   $("userForm").addEventListener("submit", saveUser);
   $("serverSettingsForm").addEventListener("submit", saveSettings);
   $("copyHaHlsUrl").addEventListener("click", () => copyValue("haHlsUrl"));
@@ -1541,23 +1529,22 @@ document.addEventListener("DOMContentLoaded", () => {
       sendTapoControl("reboot", true);
     }
   });
-  $("playbackCamera").addEventListener("change", () => {
-    applyPlaybackViewTransform();
-    loadCoverage().catch((error) => {
-      $("coverageSummary").textContent = error.message;
-    });
-  });
-  $("playbackDate").addEventListener("change", renderCoverage);
   stopLive();
   document.querySelectorAll('input[name="scheduleMode"]').forEach((radio) => {
     radio.addEventListener("change", () => {
       $("weeklySchedule").classList.toggle("disabled", radio.value !== "weekly" || !radio.checked);
     });
   });
-  loadStatus().then(loadCoverage).catch((error) => {
+  loadStatus().catch((error) => {
     $("diskLine").textContent = error.message;
   });
-  setInterval(loadStatus, 10000);
+  // Server-Sent Events push changes; polling stays as a slower safety net.
+  setInterval(() => {
+    const pushed = window.harpiaRealtime?.connected;
+    if (!pushed || Date.now() - (state.statusLoadedAt || 0) > 30000) {
+      loadStatus().catch(() => {});
+    }
+  }, 10000);
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/service-worker.js").catch(() => {});
   }

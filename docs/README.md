@@ -1,5 +1,6 @@
 # Harpia NVR Documentation
 
+- [Harpia NVR 2.0.0 release notes](RELEASE-2.0.0.md) — DVR playback, audit log, per-camera access, 2FA, encrypted credentials, notifications.
 - [Harpia NVR 1.0.1 release notes](RELEASE-1.0.1.md) — access-control and viewer usability refinements.
 - [Harpia NVR 1.0.0 release notes](RELEASE-1.0.0.md) — stable release highlights, compatibility, and validation.
 - [Server architecture](ARCHITECTURE.md) — module boundaries and the `server.py` compatibility facade.

@@ -1,3 +1,4 @@
+import test_support  # noqa: F401  (isolates data directories)
 import json
 import unittest
 from unittest.mock import Mock
@@ -7,7 +8,7 @@ from test_live_streaming import CapturedHandler
 
 
 class AppEventTests(unittest.TestCase):
-    def test_motion_event_is_forwarded_as_a_plainnvr_event(self):
+    def test_motion_event_is_forwarded_as_a_harpia_event(self):
         handler = CapturedHandler()
         app = Mock()
         app.get_camera.return_value = {"id": "a" * 32}
@@ -30,6 +31,7 @@ class AppEventTests(unittest.TestCase):
             "a" * 32,
             "info",
             "motion-basic: motion start (0.80)",
+            kind="detection",
         )
 
     def test_app_event_rejects_unknown_event_types(self):

@@ -80,13 +80,7 @@ class HarpiaNVRLivePlayer extends VideoRTC {
     this.dispatchEvent(
       new CustomEvent("harpia-nvr-stream-state", { detail: detailValue })
     );
-    this.dispatchEvent(
-      new CustomEvent("plainnvr-stream-state", { detail: detailValue })
-    );
   }
 }
 
-class PlainNVRLivePlayer extends HarpiaNVRLivePlayer {}
-
 customElements.define("harpia-nvr-live-player", HarpiaNVRLivePlayer);
-customElements.define("plainnvr-live-player", PlainNVRLivePlayer);

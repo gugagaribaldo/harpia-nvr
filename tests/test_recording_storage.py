@@ -1,3 +1,4 @@
+import test_support  # noqa: F401  (isolates data directories)
 import os
 from pathlib import Path
 import tempfile

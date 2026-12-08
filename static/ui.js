@@ -2,19 +2,17 @@
   const pageTitles = {
     dashboard: "Dashboard",
     live: "Live View",
-    cameras: "Cameras",
     recordings: "Recordings",
     events: "Events",
+    cameras: "Cameras",
+    audit: "Audit log",
     settings: "Settings",
+    account: "My account",
   };
 
   const wallCameraStorageKey = "harpia-nvr-live-wall-cameras";
   const wallLayoutStorageKey = "harpia-nvr-live-wall-layout";
   const wallRotationKey = "harpia-nvr-live-wall-rotation";
-  const legacyStorageKeys = {
-    [wallCameraStorageKey]: "plainnvr-live-wall-cameras",
-    [wallLayoutStorageKey]: "plainnvr-live-wall-layout",
-  };
   const wallLayouts = {
     "1x1": { columns: 1, rows: 1, tiles: [{ row: 0, col: 0 }] },
     "2x2": { columns: 2, rows: 2, tiles: [
@@ -60,12 +58,7 @@
 
   function safeStorageGet(key) {
     try {
-      return (
-        localStorage.getItem(key) ||
-        (legacyStorageKeys[key]
-          ? localStorage.getItem(legacyStorageKeys[key])
-          : null)
-      );
+      return localStorage.getItem(key);
     } catch (_error) {
       return null;
     }
@@ -79,18 +72,21 @@
     }
   }
 
+  function pageFromLocation(value) {
+    return String(value || "").replace(/^#/, "").split("?")[0].trim().toLowerCase();
+  }
+
   function normalizedPage(value) {
-    const page = String(value || "").replace(/^#/, "").trim().toLowerCase();
+    const page = pageFromLocation(value);
     return pageTitles[page] ? page : "dashboard";
   }
 
   function navigate(page, { updateHash = true } = {}) {
-    let next = normalizedPage(page);
-    if (state.role === "viewer" && next !== "live") next = "live";
-    if (
-      state.role === "user"
-      && ["settings", "cameras"].includes(next)
-    ) next = "dashboard";
+    const requested = String(page || "");
+    let next = normalizedPage(requested);
+    if (typeof pageAllowed === "function" && !pageAllowed(next)) {
+      next = typeof defaultPage === "function" ? defaultPage() : "live";
+    }
     activePage = next;
     document.body.classList.toggle("live-wall-active", next === "live");
 
@@ -109,9 +105,15 @@
     const title = el("pageTitle");
     if (title) title.textContent = pageTitles[next];
 
-    if (updateHash && window.location.hash !== `#${next}`) {
-      history.pushState(null, "", `#${next}`);
+    const query = requested.includes("?") && normalizedPage(requested) === next
+      ? requested.slice(requested.indexOf("?"))
+      : "";
+    if (updateHash && window.location.hash !== `#${next}${query}`) {
+      history.pushState(null, "", `#${next}${query}`);
     }
+    document.dispatchEvent(new CustomEvent("harpia:navigate", {
+      detail: { page: next, query: new URLSearchParams(query.replace(/^\?/, "")) },
+    }));
 
     if (next === "cameras" && typeof maskRtspUrl === "function") maskRtspUrl();
 
@@ -376,13 +378,19 @@
       </div>
     `;
 
+    // Click a camera to focus it; click the focused camera to return to the wall.
     tile.addEventListener("click", (event) => {
       if (event.target.closest("button")) return;
-      focusWallCamera(camera.id);
+      if (focusedWallCameraId) exitWallFocus();
+      else focusWallCamera(camera.id);
     });
     tile.querySelector("[data-focus]").addEventListener("click", (event) => {
       event.stopPropagation();
-      focusWallCamera(camera.id);
+      if (focusedWallCameraId) {
+        exitWallFocus();
+      } else {
+        focusWallCamera(camera.id);
+      }
     });
 
     function focusWallCamera(cameraId) {
@@ -675,6 +683,14 @@
       tile.style.gridRow = `${position.row + 1} / span ${position.rowSpan || 1}`;
       tile.style.gridColumn = `${position.col + 1} / span ${position.colSpan || 1}`;
       wall.appendChild(tile);
+      const focusButton = tile.querySelector("[data-focus]");
+      if (focusButton) {
+        focusButton.textContent = focusedWallCameraId ? "◀ Back to wall" : "Expand";
+        focusButton.title = focusedWallCameraId
+          ? "Back to the camera wall (Esc or Backspace)"
+          : "Focus this camera";
+      }
+      tile.classList.toggle("wall-tile-focused", Boolean(focusedWallCameraId));
       if (camera) syncWallTile(tile, camera);
     });
     wall.querySelectorAll(".wall-tile").forEach((tile) => {
@@ -684,6 +700,14 @@
       }
     });
     updateWallControls();
+  }
+
+  function wallFullscreenActive() {
+    const wall = el("liveWall");
+    const fullscreenElement = document.fullscreenElement
+      || document.webkitFullscreenElement
+      || document.msFullscreenElement;
+    return Boolean(wall && fullscreenElement === wall);
   }
 
   function fitWallToPanel(layout = wallLayouts[currentWallLayout()]) {
@@ -749,6 +773,7 @@
       || document.msFullscreenElement;
     try {
       if (fullscreenElement) {
+        navigator.keyboard?.unlock?.();
         if (document.exitFullscreen) await document.exitFullscreen();
         else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
         else if (document.msExitFullscreen) document.msExitFullscreen();
@@ -756,6 +781,9 @@
         if (wall.requestFullscreen) await wall.requestFullscreen();
         else if (wall.webkitRequestFullscreen) wall.webkitRequestFullscreen();
         else if (wall.msRequestFullscreen) wall.msRequestFullscreen();
+        // Chromium: let Esc reach the page so it can leave focus first.
+        // (Holding Esc still exits fullscreen, per the browser's own rule.)
+        navigator.keyboard?.lock?.(["Escape"]).catch(() => {});
       }
     } catch (_error) {
       // Fullscreen requires a direct user action and may be denied by the browser.
@@ -843,10 +871,16 @@
     document.querySelectorAll("[data-page-target]").forEach((button) => {
       button.addEventListener("click", () => navigate(button.dataset.pageTarget));
     });
+    document.addEventListener("click", (event) => {
+      const link = event.target.closest?.("a[href^='#']");
+      if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey) return;
+      event.preventDefault();
+      navigate(link.getAttribute("href").slice(1));
+    });
 
     const syncFromLocation = () => {
-      if (normalizedPage(window.location.hash) !== activePage) {
-        navigate(window.location.hash, { updateHash: false });
+      if (normalizedPage(window.location.hash) !== activePage || window.location.hash.includes("?")) {
+        navigate(window.location.hash.replace(/^#/, ""), { updateHash: false });
       }
     };
     window.addEventListener("hashchange", syncFromLocation);
@@ -882,10 +916,19 @@
     document.addEventListener("fullscreenchange", updateWallFullscreenButton);
     document.addEventListener("webkitfullscreenchange", updateWallFullscreenButton);
     document.addEventListener("keydown", (event) => {
+      const typing = event.target.closest?.("input, textarea, select, [contenteditable]");
+      if (event.key === "Backspace" && focusedWallCameraId && !typing) {
+        event.preventDefault();
+        exitWallFocus();
+        return;
+      }
       if (event.key !== "Escape") return;
       if (focusedWallCameraId) {
+        event.preventDefault();
         exitWallFocus();
-      } else if (kioskMode && !document.fullscreenElement) {
+      } else if (wallFullscreenActive()) {
+        toggleWallFullscreen();
+      } else if (kioskMode) {
         setKioskMode(false);
       }
     });
@@ -901,7 +944,7 @@
 
     el("toggleRtspVisibility")?.addEventListener("click", revealStreamUrl);
 
-    navigate(kioskMode ? "live" : window.location.hash, { updateHash: false });
+    navigate(kioskMode ? "live" : window.location.hash.replace(/^#/, ""), { updateHash: false });
     customElements.whenDefined("harpia-nvr-live-player").then(() => {
       if (activePage === "live") renderLiveWall();
     });
@@ -916,6 +959,7 @@
     const fullscreen = document.fullscreenElement
       || document.webkitFullscreenElement
       || document.msFullscreenElement;
+    if (!fullscreen) navigator.keyboard?.unlock?.();
     if (button) {
       button.textContent = fullscreen ? "Exit fullscreen" : "Fullscreen";
     }
@@ -934,7 +978,7 @@
     }
   }
 
-  window.plainNvrUi = {
+  window.harpiaNvrUi = {
     render,
     navigate,
     stopWallPlayers,

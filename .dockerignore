@@ -6,3 +6,4 @@
 !static/**
 !build/
 !build/**
+!VERSION

@@ -3,6 +3,15 @@ import os
 import uuid
 from datetime import datetime, timedelta
 
+try:
+    from app import secret_box
+except ModuleNotFoundError:
+    import secret_box
+
+
+def _seal(name, value):
+    return secret_box.seal(secret_box.camera_field(name), value)
+
 
 def normalize_grayscale_mode(value):
     value = str(value or "off").strip().lower()
@@ -98,7 +107,7 @@ def camera_from_row(
     normalize_ptz_type,
     normalize_ptz_profile_token,
 ):
-    data = dict(row)
+    data = secret_box.open_camera_values(dict(row))
     data["enabled"] = bool(data["enabled"])
     data["record_audio"] = bool(
         data["record_audio"]
@@ -654,12 +663,12 @@ def create_camera(
                 camera_id,
                 payload["name"].strip(),
                 slug,
-                payload["rtsp_url"].strip(),
-                str(
+                _seal("rtsp_url", payload["rtsp_url"].strip()),
+                _seal("audio_url", str(
                     payload.get(
                         "audio_url", ""
                     )
-                ).strip(),
+                ).strip()),
                 normalize_bool(
                     payload.get(
                         "enabled", True
@@ -705,16 +714,16 @@ def create_camera(
                         "view_rotation", 0
                     )
                 ),
-                str(
+                _seal("onvif_url", str(
                     payload.get(
                         "onvif_url", ""
                     )
-                ).strip(),
-                str(
+                ).strip()),
+                _seal("ptz_url", str(
                     payload.get(
                         "ptz_url", ""
                     )
-                ).strip(),
+                ).strip()),
                 normalize_ptz_profile_token(
                     payload.get(
                         "ptz_profile_token"
@@ -741,11 +750,11 @@ def create_camera(
                         "tapo_username", ""
                     )
                 ).strip(),
-                str(
+                _seal("tapo_password", str(
                     payload.get(
                         "tapo_password", ""
                     )
-                ),
+                )),
                 now,
                 now,
             ),
@@ -874,10 +883,11 @@ def update_camera(
         tapo_password = (
             str(payload.get("tapo_password") or "")
             if "tapo_password" in payload
-            else str(
+            else secret_box.open_value(
+                secret_box.camera_field("tapo_password"),
                 secret_row["tapo_password"]
                 if secret_row
-                else ""
+                else "",
             )
         )
         if normalize_bool(
@@ -926,14 +936,14 @@ def update_camera(
                     merged["name"]
                 ).strip(),
                 slug,
-                str(
+                _seal("rtsp_url", str(
                     merged["rtsp_url"]
-                ).strip(),
-                str(
+                ).strip()),
+                _seal("audio_url", str(
                     merged.get(
                         "audio_url", ""
                     )
-                ).strip(),
+                ).strip()),
                 normalize_bool(
                     merged.get("enabled")
                 ),
@@ -976,16 +986,16 @@ def update_camera(
                     )
                 ),
                 ptz_type,
-                str(
+                _seal("onvif_url", str(
                     merged.get(
                         "onvif_url", ""
                     )
-                ).strip(),
-                str(
+                ).strip()),
+                _seal("ptz_url", str(
                     merged.get(
                         "ptz_url", ""
                     )
-                ).strip(),
+                ).strip()),
                 normalize_ptz_profile_token(
                     merged.get(
                         "ptz_profile_token"
@@ -1012,7 +1022,7 @@ def update_camera(
                         "tapo_username", ""
                     )
                 ).strip(),
-                tapo_password,
+                _seal("tapo_password", tapo_password),
                 onvif_json,
                 onvif_updated_at,
                 iso_now(),
@@ -1049,6 +1059,9 @@ def delete_camera(
     return cur.rowcount > 0
 
 
+EVENTS_KEPT_PER_CAMERA = 5000
+
+
 def add_event(
     camera_id,
     level,
@@ -1059,9 +1072,11 @@ def add_event(
     utcnow,
     iso_now,
     sqlite_error,
+    kind="recorder",
 ):
+    """Store a camera event; return it, or None when filtered or repeated."""
     if not event_level_enabled(level):
-        return
+        return None
 
     try:
         with db_conn() as conn:
@@ -1093,47 +1108,55 @@ def add_event(
                         utcnow() - previous_at
                         < timedelta(seconds=60)
                     ):
-                        return
+                        return None
                 except (
                     TypeError,
                     ValueError,
                 ):
                     pass
 
-            conn.execute(
+            created_at = iso_now()
+            cursor = conn.execute(
                 """
                 INSERT INTO recorder_events (
                     camera_id, level,
-                    message, created_at
+                    message, created_at, kind
                 )
-                VALUES (?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?)
                 """,
                 (
                     camera_id,
                     level,
                     message[:500],
-                    iso_now(),
+                    created_at,
+                    kind,
                 ),
             )
-            conn.execute(
+            event_id = cursor.lastrowid
+            cutoff = conn.execute(
                 """
-                DELETE FROM recorder_events
-                WHERE id NOT IN (
-                    SELECT id
-                    FROM recorder_events
-                    WHERE camera_id = ?
-                    ORDER BY id DESC
-                    LIMIT 50
-                )
-                AND camera_id = ?
+                SELECT id FROM recorder_events
+                WHERE camera_id = ?
+                ORDER BY id DESC
+                LIMIT 1 OFFSET ?
                 """,
-                (
-                    camera_id,
-                    camera_id,
-                ),
-            )
+                (camera_id, EVENTS_KEPT_PER_CAMERA),
+            ).fetchone()
+            if cutoff:
+                conn.execute(
+                    "DELETE FROM recorder_events WHERE camera_id = ? AND id <= ?",
+                    (camera_id, cutoff["id"]),
+                )
     except sqlite_error:
-        pass
+        return None
+    return {
+        "id": event_id,
+        "camera_id": camera_id,
+        "level": level,
+        "message": message[:500],
+        "created_at": created_at,
+        "kind": kind,
+    }
 
 
 def camera_dir(camera, recordings_dir):

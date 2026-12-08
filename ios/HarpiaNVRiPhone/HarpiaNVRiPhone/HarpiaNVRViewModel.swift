@@ -12,7 +12,6 @@ enum HarpiaNVRConnectionState: Equatable {
 @MainActor
 final class HarpiaNVRViewModel: ObservableObject {
     private static let serverDefaultsKey = "HarpiaNVRServerAddress"
-    private static let legacyServerDefaultsKey = "PlainNVRServerAddress"
     private static let defaultServerAddress = ""
 
     @Published var serverAddress: String
@@ -37,7 +36,6 @@ final class HarpiaNVRViewModel: ObservableObject {
     init() {
         serverAddress =
             UserDefaults.standard.string(forKey: Self.serverDefaultsKey)
-            ?? UserDefaults.standard.string(forKey: Self.legacyServerDefaultsKey)
             ?? ""
     }
 

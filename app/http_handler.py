@@ -11,7 +11,12 @@ except ModuleNotFoundError:
 
 
 class NvrHandler(SimpleHTTPRequestHandler):
-    server_version = "HarpiaNVR/0.1"
+    # No version number: the Server header should not advertise what to attack.
+    server_version = "HarpiaNVR"
+    sys_version = ""
+
+    def version_string(self):
+        return self.server_version
     app = None
 
     def setup(self):
@@ -46,6 +51,28 @@ class NvrHandler(SimpleHTTPRequestHandler):
             return False
         return True
 
+    CONTENT_SECURITY_POLICY = (
+        "default-src 'self'; "
+        "script-src 'self'; "
+        "style-src 'self'; "
+        "img-src 'self' data: blob:; "
+        "media-src 'self' blob:; "
+        "connect-src 'self'; "
+        "worker-src 'self'; "
+        "manifest-src 'self'; "
+        "object-src 'none'; "
+        "form-action 'self'; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self'"
+    )
+
+    def connect_sources(self):
+        """WebSocket origins for the same host (Safari does not map 'self' to ws:)."""
+        host = self.headers.get("Host", "") if getattr(self, "headers", None) else ""
+        if not re.fullmatch(r"[A-Za-z0-9.\-\[\]:]{1,255}", host or ""):
+            return ""
+        return f" ws://{host} wss://{host}"
+
     def end_headers(self):
         self.send_header(
             "X-Frame-Options",
@@ -53,16 +80,42 @@ class NvrHandler(SimpleHTTPRequestHandler):
         )
         self.send_header(
             "Content-Security-Policy",
-            (
-                "frame-ancestors 'none'; "
-                "base-uri 'self'"
+            self.CONTENT_SECURITY_POLICY.replace(
+                "connect-src 'self'",
+                "connect-src 'self'" + self.connect_sources(),
             ),
         )
         self.send_header(
             "Referrer-Policy",
             "same-origin",
         )
+        self.send_header(
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+        )
+        self.send_header(
+            "Cross-Origin-Opener-Policy",
+            "same-origin",
+        )
+        if self.app is not None and self.is_https():
+            self.send_header(
+                "Strict-Transport-Security",
+                "max-age=31536000",
+            )
         super().end_headers()
+
+    def client_ip(self):
+        if not hasattr(self, "_client_ip"):
+            self._client_ip = self.app.client_ip(self)
+        return self._client_ip
+
+    def is_https(self):
+        if not hasattr(self, "_is_https"):
+            try:
+                self._is_https = bool(self.app.request_is_https(self))
+            except AttributeError:
+                self._is_https = False
+        return self._is_https
 
     def log_message(self, fmt, *args):
         message = fmt % args
@@ -137,13 +190,7 @@ class NvrHandler(SimpleHTTPRequestHandler):
         cookies = self.app.parse_cookie_header(
             self.headers.get("Cookie", "")
         )
-        return cookies.get(
-            self.app.AUTH_COOKIE_NAME,
-            cookies.get(
-                self.app.LEGACY_AUTH_COOKIE_NAME,
-                "",
-            ),
-        )
+        return cookies.get(self.app.AUTH_COOKIE_NAME, "")
 
     def auth_user(self):
         if not hasattr(
@@ -155,22 +202,28 @@ class NvrHandler(SimpleHTTPRequestHandler):
                     self.session_id()
                 )
             )
+            self._auth_via = "session" if self._auth_user else ""
         return self._auth_user
 
     def auth_role(self):
         if not hasattr(self, "_auth_role"):
+            user = self.auth_user()
             self._auth_role = (
-                self.app.get_user_role(
-                    self.auth_user()
-                )
-                if self.auth_user()
+                self.app.get_user_role(user)
+                if user
                 else None
             )
         return self._auth_role
 
+    def auth_via(self):
+        self.auth_user()
+        return getattr(self, "_auth_via", "")
+
     def is_public_path(self, parsed):
         public_paths = {
             "/login.html",
+            "/login.js",
+            "/boot.js",
             "/styles.css",
             "/favicon.ico",
             "/favicon.svg",
@@ -182,15 +235,46 @@ class NvrHandler(SimpleHTTPRequestHandler):
             "/api/auth/state",
             "/api/auth/login",
             "/api/auth/setup",
+            "/api/auth/totp",
         }
         return parsed.path in public_paths
+
+    def authenticate_stream_request(self, parsed):
+        """Resolve a cookieless identity for media paths (token or Basic)."""
+        identity = self.app.stream_identity(self, parsed)
+        if not identity:
+            return False
+        self._auth_user = identity
+        if identity == self.app.INTEGRATION_PRINCIPAL:
+            self._auth_via = "integration"
+            self._auth_role = "integration"
+        else:
+            self._auth_via = "token"
+        return True
+
+    def deny(self, parsed, reason):
+        if reason == "unknown":
+            self.send_error_json(HTTPStatus.NOT_FOUND, "Not found.")
+        else:
+            self.send_error_json(
+                HTTPStatus.FORBIDDEN,
+                "You do not have permission for this action.",
+            )
+            self.app.audit_denied(self, parsed)
+        return False
 
     def ensure_authorized(self, parsed):
         if self.is_public_path(parsed):
             return True
 
         if parsed.path.startswith("/api/apps/"):
-            if self.app.valid_app_auth(self):
+            if (
+                parsed.path == "/api/apps/events"
+                and self.app.valid_app_auth(self)
+            ):
+                self._auth_user = "app"
+                self._auth_via = "app_token"
+                self._auth_role = "app"
                 return True
             self.send_error_json(
                 HTTPStatus.UNAUTHORIZED,
@@ -198,100 +282,54 @@ class NvrHandler(SimpleHTTPRequestHandler):
             )
             return False
 
-        if parsed.path.startswith(
-            (
-                "/ha/",
-                "/live/",
-                "/media/",
-            )
-        ):
-            if self.app.valid_stream_auth(
-                self,
-                parsed,
-            ):
-                return True
-            if parsed.path.startswith("/ha/"):
-                self.send_basic_auth_required()
-                return False
+        media_path = parsed.path.startswith(
+            ("/ha/", "/live/", "/media/", "/export/")
+        )
 
         username = self.auth_user()
-        if username:
-            role = self.auth_role()
-            admin_only = (
-                parsed.path.startswith("/api/users")
-                or parsed.path == "/api/settings"
-            )
-            if admin_only and role != "admin":
-                self.send_error_json(
-                    HTTPStatus.FORBIDDEN,
-                    "Administrator access required.",
-                )
-                return False
-            camera_configuration = (
-                parsed.path == "/api/cameras"
-                and self.command == "POST"
-            ) or (
-                re.fullmatch(
-                    r"/api/cameras/[a-f0-9]+",
-                    parsed.path,
-                )
-                and self.command in ("PUT", "DELETE")
-            ) or (
-                parsed.path in (
-                    "/api/test-stream",
-                    "/api/onvif/discover",
-                )
-                and self.command == "POST"
-            ) or (
-                re.fullmatch(
-                    r"/api/cameras/[a-f0-9]+/"
-                    r"onvif/discover",
-                    parsed.path,
-                )
-                and self.command == "POST"
-            )
-            if role == "user" and camera_configuration:
-                self.send_error_json(
-                    HTTPStatus.FORBIDDEN,
-                    "Administrators manage camera configuration.",
-                )
-                return False
-            if (
-                role == "viewer"
-                and self.command not in ("GET", "HEAD")
-                and parsed.path != "/api/auth/logout"
-            ):
-                self.send_error_json(
-                    HTTPStatus.FORBIDDEN,
-                    "Viewer accounts are read-only.",
-                )
-                return False
-            if role == "viewer" and (
-                parsed.path.startswith("/api/cameras/")
-                or parsed.path in ("/api/cameras",)
-                or parsed.path in (
-                    "/api/coverage",
-                    "/api/segments",
-                )
-            ):
-                if parsed.path not in (
-                    "/api/cameras",
-                ):
-                    self.send_error_json(
-                        HTTPStatus.FORBIDDEN,
-                        "Viewer accounts are limited to live camera viewing.",
-                    )
-                    return False
-            return True
+        if not username and media_path:
+            self.authenticate_stream_request(parsed)
+            username = self._auth_user
 
-        if parsed.path.startswith("/api/"):
-            self.send_error_json(
-                HTTPStatus.UNAUTHORIZED,
-                "Authentication required.",
-            )
-        else:
-            self.redirect("/login.html")
-        return False
+        if not username:
+            if parsed.path.startswith("/ha/"):
+                self.send_basic_auth_required()
+            elif self.app.access.is_api_path(parsed.path):
+                self.send_error_json(
+                    HTTPStatus.UNAUTHORIZED,
+                    "Authentication required.",
+                )
+            else:
+                self.redirect("/login.html")
+            return False
+
+        role = self.auth_role()
+        if role == "integration":
+            # The integration token reaches live HLS and snapshots only.
+            if parsed.path.startswith(("/ha/", "/live/")) and self.command in ("GET", "HEAD"):
+                return True
+            return self.deny(parsed, "forbidden")
+
+        if parsed.path.startswith("/ha/"):
+            if self.app.access.has_capability(role, self.app.access.VIEW_LIVE):
+                camera_id = self.app.camera_id_for_request(parsed)
+                if camera_id and not self.app.user_can_access_camera(username, role, camera_id):
+                    return self.deny(parsed, "forbidden")
+                return True
+            return self.deny(parsed, "forbidden")
+
+        allowed, reason = self.app.access.authorize(
+            role,
+            self.command,
+            parsed.path,
+        )
+        if not allowed:
+            return self.deny(parsed, reason)
+
+        camera_id = self.app.camera_id_for_request(parsed)
+        if camera_id and not self.app.user_can_access_camera(username, role, camera_id):
+            return self.deny(parsed, "forbidden")
+        return True
 
     def redirect(self, location):
         self.send_response(
@@ -329,45 +367,28 @@ class NvrHandler(SimpleHTTPRequestHandler):
         )
         self.end_headers()
 
+    def cookie_attributes(self):
+        secure = "; Secure" if self.is_https() else ""
+        return f"Path=/; HttpOnly; SameSite=Lax{secure}"
+
     def session_cookie(self, session_id):
         return (
             f"{self.app.AUTH_COOKIE_NAME}="
-            f"{session_id}; Path=/; "
-            "HttpOnly; SameSite=Lax; "
-            f"Max-Age="
-            f"{self.app.AUTH_SESSION_TTL_SECONDS}"
+            f"{session_id}; {self.cookie_attributes()}; "
+            f"Max-Age={self.app.AUTH_SESSION_TTL_SECONDS}"
         )
 
     def session_cookies(self, session_id):
-        current = self.session_cookie(session_id)
-        legacy = current.replace(
-            self.app.AUTH_COOKIE_NAME,
-            self.app.LEGACY_AUTH_COOKIE_NAME,
-            1,
-        )
-        return (
-            ("Set-Cookie", current),
-            ("Set-Cookie", legacy),
-        )
+        return (("Set-Cookie", self.session_cookie(session_id)),)
 
     def expired_session_cookie(self):
         return (
             f"{self.app.AUTH_COOKIE_NAME}=; "
-            "Path=/; HttpOnly; "
-            "SameSite=Lax; Max-Age=0"
+            f"{self.cookie_attributes()}; Max-Age=0"
         )
 
     def expired_session_cookies(self):
-        current = self.expired_session_cookie()
-        legacy = current.replace(
-            self.app.AUTH_COOKIE_NAME,
-            self.app.LEGACY_AUTH_COOKIE_NAME,
-            1,
-        )
-        return (
-            ("Set-Cookie", current),
-            ("Set-Cookie", legacy),
-        )
+        return (("Set-Cookie", self.expired_session_cookie()),)
 
     def do_GET(self):
         return http_api.do_GET(
@@ -401,6 +422,13 @@ class NvrHandler(SimpleHTTPRequestHandler):
 
     def handle_auth_setup(self, payload):
         return http_api.handle_auth_setup(
+            self,
+            self.app,
+            payload,
+        )
+
+    def handle_auth_totp(self, payload):
+        return http_api.handle_auth_totp(
             self,
             self.app,
             payload,
