@@ -8,15 +8,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#0f1720" />
     <link rel="apple-touch-icon" href="/pwa-icon-192.png" />
-    <script>
-      (() => {
-        try {
-          document.documentElement.dataset.theme = "dark";
-        } catch (_error) {
-          document.documentElement.dataset.theme = "dark";
-        }
-      })();
-    </script>
+    <script src="/boot.js"></script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body class="app-body">
@@ -51,9 +43,17 @@
             <span class="nav-icon" aria-hidden="true">≡</span>
             <span>Events</span>
           </button>
+          <button class="nav-item" type="button" data-page-target="audit">
+            <span class="nav-icon" aria-hidden="true">☰</span>
+            <span>Audit Log</span>
+          </button>
           <button class="nav-item" type="button" data-page-target="settings">
             <span class="nav-icon" aria-hidden="true">⚙</span>
             <span>Settings</span>
+          </button>
+          <button class="nav-item" type="button" data-page-target="account">
+            <span class="nav-icon" aria-hidden="true">◐</span>
+            <span>My Account</span>
           </button>
         </nav>
 
@@ -111,6 +111,18 @@
               </article>
             </div>
 
+            <section id="healthPanel" class="panel health-panel" data-capability="manage_settings" hidden>
+              <div class="panel-heading">
+                <div>
+                  <h2>System health</h2>
+                  <p id="healthSummary">Version, uptime, storage, and security posture</p>
+                </div>
+                <button id="healthRefresh" type="button">Refresh</button>
+              </div>
+              <ul id="healthWarnings" class="health-warnings"></ul>
+              <dl id="healthFacts" class="health-facts"></dl>
+            </section>
+
             <div class="dashboard-grid">
               <section class="panel dashboard-camera-panel">
                 <div class="panel-heading">
@@ -144,8 +156,7 @@
               </div>
               <div class="wall-toolbar">
                 <label>
-                  Layout
-                  <select id="wallLayout">
+                  <select id="wallLayout" aria-label="Wall layout" title="Wall layout">
                     <option value="1x1">1x1</option>
                     <option value="2x2" selected>2x2</option>
                     <option value="3x3">3x3</option>
@@ -527,51 +538,347 @@
           </section>
 
           <section class="app-page" data-page="recordings" hidden>
-            <div class="page-heading">
-              <div>
-                <h2>Recordings</h2>
-                <p>Browse saved footage by camera and date.</p>
+            <div class="playback-app">
+              <aside class="pb-sidebar panel">
+                <div class="pb-side-block">
+                  <h2>Cameras</h2>
+                  <p id="pbCameraHint" class="muted"></p>
+                  <div id="pbCameraList" class="pb-camera-list"></div>
+                </div>
+                <div class="pb-side-block">
+                  <div class="pb-date-row">
+                    <button id="pbPrevDay" type="button" aria-label="Previous day" title="Previous day">‹</button>
+                    <input id="pbDate" type="date" aria-label="Recording date" />
+                    <button id="pbNextDay" type="button" aria-label="Next day" title="Next day">›</button>
+                  </div>
+                  <div id="pbCalendar" class="pb-calendar"></div>
+                </div>
+                <form id="pbGoTo" class="pb-side-block pb-goto">
+                  <label>
+                    Go to time
+                    <input id="pbGoToTime" type="time" step="1" required />
+                  </label>
+                  <button type="submit">Go</button>
+                  <button id="pbLatest" type="button" title="Jump to the most recent recording">Latest</button>
+                </form>
+                <div class="pb-side-block pb-help">
+                  <h3>Shortcuts</h3>
+                  <dl>
+                    <dt>Space</dt><dd>Play / pause</dd>
+                    <dt>← →</dt><dd>10 s (Shift: 1 min)</dd>
+                    <dt>, .</dt><dd>1 s</dd>
+                    <dt>[ ]</dt><dd>Mark in / out</dd>
+                    <dt>+ −</dt><dd>Zoom timeline</dd>
+                    <dt>Shift + drag</dt><dd>Select a clip</dd>
+                  </dl>
+                </div>
+              </aside>
+
+              <div class="pb-main">
+                <div id="pbGrid" class="pb-grid" data-count="0"></div>
+
+                <div class="pb-transport panel">
+                  <div class="pb-clock">
+                    <strong id="pbClock">00:00:00</strong>
+                    <span id="pbClockDate"></span>
+                  </div>
+                  <div class="pb-buttons">
+                    <button id="pbPrevRecording" type="button" title="Previous recording">⇤</button>
+                    <button id="pbPrevEvent" type="button" title="Previous event">◆‹</button>
+                    <button type="button" data-pb-step="-60" title="Back 1 minute">−1m</button>
+                    <button type="button" data-pb-step="-10" title="Back 10 seconds">−10s</button>
+                    <button id="pbPlay" class="pb-play" type="button" aria-label="Play">▶</button>
+                    <button type="button" data-pb-step="10" title="Forward 10 seconds">+10s</button>
+                    <button type="button" data-pb-step="60" title="Forward 1 minute">+1m</button>
+                    <button id="pbNextEvent" type="button" title="Next event">›◆</button>
+                    <button id="pbNextRecording" type="button" title="Next recording">⇥</button>
+                    <label class="pb-speed">
+                      <span class="sr-only">Speed</span>
+                      <select id="pbSpeed" aria-label="Playback speed">
+                        <option value="0.5">0.5×</option>
+                        <option value="1" selected>1×</option>
+                        <option value="2">2×</option>
+                        <option value="4">4×</option>
+                        <option value="8">8×</option>
+                        <option value="16">16×</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="pb-clip">
+                    <button id="pbMarkIn" type="button" title="Mark clip start ([)">In</button>
+                    <button id="pbMarkOut" type="button" title="Mark clip end (])">Out</button>
+                    <span id="pbMarks" class="muted"></span>
+                    <button id="pbClearMarks" type="button" class="quiet-button" title="Clear marks">Clear</button>
+                    <button id="pbExport" type="button" class="primary-button" title="Export the marked clip as MP4">Export clip</button>
+                  </div>
+                </div>
+
+                <div class="pb-timeline-panel panel">
+                  <div class="pb-timeline-toolbar">
+                    <div class="pb-zoom" role="group" aria-label="Timeline zoom">
+                      <button type="button" data-pb-zoom="86400">24h</button>
+                      <button type="button" data-pb-zoom="21600">6h</button>
+                      <button type="button" data-pb-zoom="3600">1h</button>
+                      <button type="button" data-pb-zoom="900">15m</button>
+                      <button type="button" data-pb-zoom="120">2m</button>
+                    </div>
+                    <span id="pbSummary" class="muted"></span>
+                    <span id="pbStatus" class="pb-status" role="status" aria-live="polite"></span>
+                  </div>
+                  <div id="pbTimeline" class="pb-timeline">
+                    <div id="pbTimelineTicks" class="pb-ticks"></div>
+                    <div id="pbTimelineLanes" class="pb-lanes"></div>
+                    <div class="pb-overlay">
+                      <div id="pbSelection" class="pb-selection" hidden></div>
+                      <div id="pbHover" class="pb-hover" hidden></div>
+                      <div id="pbPlayhead" class="pb-playhead"><span></span></div>
+                    </div>
+                  </div>
+                  <div class="pb-legend">
+                    <span><i class="pb-legend-span"></i>Recorded</span>
+                    <span><i class="pb-legend-detection"></i>Detection</span>
+                    <span><i class="pb-legend-warn"></i>Warning</span>
+                    <span><i class="pb-legend-error"></i>Error</span>
+                  </div>
+                </div>
+
+                <ul id="pbExports" class="pb-exports" aria-label="Exported clips"></ul>
               </div>
             </div>
-            <section class="panel playback-panel">
-              <div class="panel-heading">
-                <div>
-                  <h2>Playback</h2>
-                  <p id="segmentCount" class="muted"></p>
-                </div>
-              </div>
-              <div class="playback-controls">
-                <label>
-                  Camera
-                  <select id="playbackCamera"></select>
-                </label>
-                <label>
-                  Date
-                  <input id="playbackDate" type="date" />
-                </label>
-                <button id="loadSegments" class="primary-button" type="button">Load</button>
-              </div>
-              <div id="coverageSummary" class="coverage-summary empty">No recording summary loaded.</div>
-              <div class="playback-stage">
-                <video id="player" controls playsinline></video>
-              </div>
-              <div id="segments" class="segments"></div>
-            </section>
           </section>
 
           <section class="app-page" data-page="events" hidden>
             <div class="page-heading">
               <div>
                 <h2>Events</h2>
-                <p>Recorder starts, stops, warnings, and errors.</p>
+                <p>Recorder activity and detections. Open any event to jump to its recording.</p>
               </div>
+              <span id="eventsLive" class="live-indicator" hidden>Live</span>
             </div>
+            <form id="eventsFilter" class="panel filter-bar">
+              <label>
+                Camera
+                <select id="eventsCamera"><option value="">All cameras</option></select>
+              </label>
+              <label>
+                Level
+                <select id="eventsLevel">
+                  <option value="">All levels</option>
+                  <option value="info">Info</option>
+                  <option value="warn">Warning</option>
+                  <option value="error">Error</option>
+                </select>
+              </label>
+              <label>
+                Type
+                <select id="eventsKind">
+                  <option value="">All types</option>
+                  <option value="recorder">Recorder</option>
+                  <option value="detection">Detection</option>
+                </select>
+              </label>
+              <label>
+                From
+                <input id="eventsSince" type="date" />
+              </label>
+              <label>
+                To
+                <input id="eventsUntil" type="date" />
+              </label>
+              <div class="filter-actions">
+                <button class="primary-button" type="submit">Apply</button>
+                <button id="eventsReset" class="quiet-button" type="button">Reset</button>
+              </div>
+            </form>
             <section class="panel events-panel">
               <div class="panel-heading">
                 <h2>Activity</h2>
+                <span id="eventsCount" class="muted"></span>
               </div>
               <div id="events" class="events"></div>
+              <div class="pager">
+                <button id="eventsPrev" type="button">Newer</button>
+                <span id="eventsPage" class="muted"></span>
+                <button id="eventsNext" type="button">Older</button>
+              </div>
             </section>
+          </section>
+
+          <section class="app-page" data-page="audit" hidden>
+            <div class="page-heading">
+              <div>
+                <h2>Audit log</h2>
+                <p>Who signed in, what they changed, which cameras they watched, moved, or downloaded.</p>
+              </div>
+              <a id="auditExport" class="button-link" href="/api/audit/export.csv" download>Export CSV</a>
+            </div>
+            <form id="auditFilter" class="panel filter-bar">
+              <label>
+                User
+                <select id="auditUser"><option value="">All users</option></select>
+              </label>
+              <label>
+                Action
+                <select id="auditAction"><option value="">All actions</option></select>
+              </label>
+              <label>
+                Result
+                <select id="auditResult">
+                  <option value="">Any result</option>
+                  <option value="ok">Success</option>
+                  <option value="failed">Failed</option>
+                  <option value="denied">Denied</option>
+                </select>
+              </label>
+              <label>
+                From
+                <input id="auditSince" type="date" />
+              </label>
+              <label>
+                To
+                <input id="auditUntil" type="date" />
+              </label>
+              <label class="filter-grow">
+                Search
+                <input id="auditText" type="search" placeholder="Camera, IP, details…" />
+              </label>
+              <div class="filter-actions">
+                <button class="primary-button" type="submit">Apply</button>
+                <button id="auditReset" class="quiet-button" type="button">Reset</button>
+              </div>
+            </form>
+            <section class="panel audit-panel">
+              <div class="panel-heading">
+                <h2>Entries</h2>
+                <span id="auditCount" class="muted"></span>
+              </div>
+              <div class="table-scroll">
+                <table class="data-table audit-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Time</th>
+                      <th scope="col">User</th>
+                      <th scope="col">Action</th>
+                      <th scope="col">Target</th>
+                      <th scope="col">Result</th>
+                      <th scope="col">Source</th>
+                      <th scope="col">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody id="auditRows"></tbody>
+                </table>
+              </div>
+              <div class="pager">
+                <button id="auditPrev" type="button">Newer</button>
+                <span id="auditPage" class="muted"></span>
+                <button id="auditNext" type="button">Older</button>
+              </div>
+            </section>
+            <section class="panel audit-maintenance" data-capability="manage_audit" hidden>
+              <div class="panel-heading">
+                <div>
+                  <h2>Retention</h2>
+                  <p id="auditStorage" class="muted"></p>
+                </div>
+                <span id="auditMaintenanceState" class="muted"></span>
+              </div>
+              <form id="auditRetentionForm" class="inline-form">
+                <label>
+                  Keep entries for (days)
+                  <input id="auditRetentionDays" type="number" min="1" max="3650" required />
+                </label>
+                <button class="primary-button" type="submit">Save retention</button>
+              </form>
+              <form id="auditPurgeForm" class="inline-form">
+                <label>
+                  Delete entries older than
+                  <input id="auditPurgeBefore" type="date" />
+                </label>
+                <button class="danger" type="submit">Purge</button>
+                <small class="muted">Leave the date empty to delete every entry. The purge itself is recorded.</small>
+              </form>
+            </section>
+          </section>
+
+          <section class="app-page" data-page="account" hidden>
+            <div class="page-heading">
+              <div>
+                <h2>My account</h2>
+                <p id="accountSummary">Password and two-factor sign-in.</p>
+              </div>
+            </div>
+            <div class="settings-grid">
+              <section class="panel">
+                <div class="panel-heading">
+                  <div>
+                    <h2>Change password</h2>
+                    <p>Other signed-in sessions are closed after the change.</p>
+                  </div>
+                  <span id="passwordState" class="muted"></span>
+                </div>
+                <form id="passwordForm" class="stack-form">
+                  <label>
+                    Current password
+                    <input id="currentPassword" type="password" autocomplete="current-password" required />
+                  </label>
+                  <label>
+                    New password
+                    <input id="accountNewPassword" type="password" autocomplete="new-password" minlength="12" required />
+                  </label>
+                  <label>
+                    Repeat new password
+                    <input id="accountRepeatPassword" type="password" autocomplete="new-password" minlength="12" required />
+                  </label>
+                  <button class="primary-button" type="submit">Change password</button>
+                </form>
+              </section>
+
+              <section class="panel">
+                <div class="panel-heading">
+                  <div>
+                    <h2>Two-factor sign-in</h2>
+                    <p>Ask for a 6-digit code from an authenticator app at every sign-in.</p>
+                  </div>
+                  <span id="totpState" class="chip"></span>
+                </div>
+                <div id="totpOff">
+                  <button id="totpSetup" class="primary-button" type="button">Set up two-factor sign-in</button>
+                </div>
+                <form id="totpEnroll" class="stack-form" hidden>
+                  <p>Add this key to your authenticator app (Google Authenticator, Aegis, 1Password, Bitwarden…), then type the code it shows.</p>
+                  <label>
+                    Setup key
+                    <input id="totpSecret" readonly />
+                  </label>
+                  <label>
+                    Setup link
+                    <input id="totpUri" readonly />
+                  </label>
+                  <a id="totpOpen" class="button-link" href="#">Open in authenticator app</a>
+                  <label>
+                    Code from the app
+                    <input id="totpEnrollCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+                  </label>
+                  <div class="settings-actions">
+                    <button id="totpCancel" class="quiet-button" type="button">Cancel</button>
+                    <button class="primary-button" type="submit">Turn on</button>
+                  </div>
+                </form>
+                <form id="totpDisable" class="stack-form" hidden>
+                  <p>Two-factor sign-in is on. To turn it off, confirm your password and a current code.</p>
+                  <label>
+                    Password
+                    <input id="totpDisablePassword" type="password" autocomplete="current-password" required />
+                  </label>
+                  <label>
+                    Code from the app
+                    <input id="totpDisableCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+                  </label>
+                  <button class="danger" type="submit">Turn off</button>
+                </form>
+                <p id="totpMessage" class="muted" role="status"></p>
+              </section>
+            </div>
           </section>
 
           <section class="app-page" data-page="settings" hidden>
@@ -662,6 +969,62 @@
                   <button class="primary-button" type="submit">Add User</button>
                 </form>
               </section>
+
+              <section class="panel integration-panel">
+                <div class="panel-heading">
+                  <div>
+                    <h2>Integration token</h2>
+                    <p>Lets Home Assistant and other tools read live streams and snapshots. It cannot open recordings or the API.</p>
+                  </div>
+                  <span id="integrationState" class="muted"></span>
+                </div>
+                <div class="copy-row">
+                  <input id="integrationToken" type="password" readonly aria-label="Integration token" />
+                  <button id="integrationShow" type="button">Show</button>
+                  <button id="integrationCopy" type="button">Copy</button>
+                  <button id="integrationRotate" class="danger" type="button">Rotate</button>
+                </div>
+                <small id="integrationHint" class="muted">Rotating breaks every URL that uses the old token.</small>
+              </section>
+
+              <section class="panel notifications-panel">
+                <div class="panel-heading">
+                  <div>
+                    <h2>Notifications</h2>
+                    <p>Send alerts to a webhook, ntfy, or Telegram.</p>
+                  </div>
+                  <span id="notifyState" class="muted"></span>
+                </div>
+                <form id="notifyForm" class="stack-form">
+                  <label class="setting-row">
+                    <span>
+                      <strong>Send notifications</strong>
+                      <small class="muted">Repeats of the same alert are held back for the cool-down period.</small>
+                    </span>
+                    <input id="notifyEnabled" type="checkbox" />
+                  </label>
+                  <label>
+                    Cool-down (minutes)
+                    <input id="notifyCooldown" type="number" min="1" max="1440" />
+                  </label>
+                  <fieldset class="notify-triggers">
+                    <legend>Alert on</legend>
+                    <div id="notifyTriggers"></div>
+                  </fieldset>
+                  <div id="notifyChannels" class="notify-channels"></div>
+                  <div class="settings-actions">
+                    <select id="notifyAddType" aria-label="Channel type">
+                      <option value="webhook">Webhook</option>
+                      <option value="ntfy">ntfy</option>
+                      <option value="telegram">Telegram</option>
+                    </select>
+                    <button id="notifyAdd" type="button">Add channel</button>
+                    <button id="notifyTest" type="button">Send test</button>
+                    <button class="primary-button" type="submit">Save</button>
+                  </div>
+                  <ul id="notifyResults" class="notify-results"></ul>
+                </form>
+              </section>
             </div>
           </section>
         </main>
@@ -671,5 +1034,11 @@
     <script type="module" src="/go2rtc-player.js"></script>
     <script src="/app.js"></script>
     <script src="/ui.js"></script>
+    <script src="/realtime.js"></script>
+    <script src="/playback.js"></script>
+    <script src="/events.js"></script>
+    <script src="/audit.js"></script>
+    <script src="/account.js"></script>
+    <script src="/admin.js"></script>
   </body>
 </html>

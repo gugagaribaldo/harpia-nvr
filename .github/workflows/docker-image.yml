@@ -36,6 +36,8 @@ jobs:
           if broken:
               raise SystemExit(f"Broken macOS source links: {', '.join(broken)}")
           PY
+      - name: Install Python test dependencies
+        run: python3 -m pip install --user cryptography==51.0.1
       - name: Run Python tests
         run: python3 -m unittest discover -s tests -v
       - name: Set up Node.js

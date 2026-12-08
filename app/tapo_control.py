@@ -1,7 +1,6 @@
 import ipaddress
 import json
 import os
-import shutil
 import subprocess
 import threading
 from urllib.parse import unquote, urlparse
@@ -120,19 +119,10 @@ def control_request(camera, operation, control=None, value=None):
         request["control"] = control
         request["value"] = value
 
-    binary = os.environ.get("TAPOCTL_BIN", "").strip()
-    if not binary:
-        binary = next(
-            (
-                candidate
-                for candidate in (
-                    "/usr/local/bin/harpia-nvr-tapoctl",
-                    "/usr/local/bin/plainnvr-tapoctl",
-                )
-                if shutil.which(candidate)
-            ),
-            "/usr/local/bin/harpia-nvr-tapoctl",
-        )
+    binary = (
+        os.environ.get("TAPOCTL_BIN", "").strip()
+        or "/usr/local/bin/harpia-nvr-tapoctl"
+    )
     try:
         with _camera_lock(camera.get("id")):
             result = subprocess.run(

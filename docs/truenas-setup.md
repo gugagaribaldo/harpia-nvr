@@ -113,6 +113,15 @@ developer instruction.
 These values override advanced Harpia NVR environment settings. They are useful
 for debugging, but they are not needed for a normal install.
 
+Settings worth knowing about since 2.0.0:
+
+| Variable | When to set it |
+| --- | --- |
+| `NVR_SECRET_KEY` | Recommended. A 32-byte key (for example the output of `openssl rand -base64 32`) used to encrypt camera passwords. Without it, Harpia NVR generates `secret.key` inside Data Storage, so anyone with a copy of that dataset can read the camera credentials. Keep the value safe: losing it makes stored credentials unreadable. |
+| `NVR_TRUSTED_PROXIES` | Only behind an HTTPS reverse proxy. The proxy's IP or network, for example `192.168.1.10/32`. Enables the real client IP in the audit log, the `Secure` cookie, and HSTS. |
+| `NVR_INTEGRATION_TOKEN` | Optional. Pins the token Home Assistant uses. Otherwise view or rotate it under **Settings → Integration token**. |
+| `NVR_LOGIN_LOCKOUT_THRESHOLD`, `NVR_LOGIN_LOCKOUT_SECONDS` | Optional. Failed sign-ins before an account is locked (default 5) and the lock duration in seconds (default 180). |
+
 ## User And Group Configuration
 
 ### User ID
@@ -281,7 +290,7 @@ Storage first.
 Example:
 
 ```text
-/mnt/stuff/plainNVR/recordings
+/mnt/tank/harpia-nvr/recordings
 ```
 
 If you are doing a completely clean test, use an empty recordings folder. If you
@@ -346,6 +355,19 @@ install, the default is usually more than enough.
 7. Save the camera.
 8. Confirm live view works.
 9. Confirm recordings are being written.
+10. Open **Dashboard → System health** and review any security warnings.
+11. Optional: turn on two-factor sign-in under **My Account**.
+
+### Upgrading From 1.x To 2.0.0
+
+- Everyone signs in again: 1.x sessions and the old `plainnvr_session` cookie
+  are no longer accepted.
+- On first start, stored camera credentials are encrypted. If you plan to set
+  `NVR_SECRET_KEY`, set it before the first 2.0.0 start; changing the key
+  afterwards makes the stored credentials unreadable.
+- Home Assistant URLs keep working: the 1.x stream token becomes the
+  integration token.
+- A new `audit.sqlite3` file appears in Data Storage next to `nvr.sqlite3`.
 
 Common RTSP URL examples:
 

@@ -47,7 +47,9 @@ test("web shell uses the fixed dark blue steel theme", () => {
   assert.match(css, /--bg:\s*#0b1118/);
   assert.match(css, /--accent:\s*#5c8fc2/);
   assert.doesNotMatch(html, /id=["']themeToggle["']/);
-  assert.match(html, /dataset\.theme\s*=\s*["']dark["']/);
+  const boot = fs.readFileSync(path.join(root, "static", "boot.js"), "utf8");
+  assert.match(html, /<script src=["']\/boot\.js["']><\/script>/);
+  assert.match(boot, /dataset\.theme\s*=\s*["']dark["']/);
   assert.match(html, /class=["']brand-mark["'][^>]+src=["']\/favicon\.svg["']/);
 });
 
@@ -73,8 +75,12 @@ test("user management exposes role profiles and access-aware navigation", () => 
     assert.match(html, new RegExp(`value=["']${role}["']`));
   }
   assert.match(app, /applyAccessProfile/);
-  assert.match(app, /\["settings", "cameras"\]\.includes\(page\)/);
-  assert.match(ui, /\["settings", "cameras"\]\.includes\(next\)/);
+  // Navigation follows server-issued capabilities, not hard-coded role names.
+  assert.match(app, /const PAGE_CAPABILITY = \{/);
+  assert.match(app, /cameras: "manage_cameras"/);
+  assert.match(app, /settings: "manage_settings"/);
+  assert.match(app, /audit: "view_audit"/);
+  assert.match(ui, /pageAllowed/);
   assert.match(app, /update_user_role|\/api\/users\//);
 });
 
@@ -137,7 +143,7 @@ test("live wall hides native video controls and prioritizes the grid", () => {
 });
 
 test("refresh explicitly restarts live players before reloading status", () => {
-  assert.match(app, /window\.plainNvrUi\?\.stopWallPlayers\?\.\(\)/);
+  assert.match(app, /window\.harpiaNvrUi\?\.stopWallPlayers\?\.\(\)/);
   assert.match(app, /if \(restartFocusedPlayer\) stopLiveMedia\(\)/);
   assert.match(app, /addEventListener\(["']click["'], refreshStatus\)/);
 });
@@ -157,4 +163,71 @@ test("ui controller is loaded after the existing app controller", () => {
   const uiIndex = html.indexOf('src="/ui.js"');
   assert.ok(appIndex >= 0);
   assert.ok(uiIndex > appIndex);
+});
+
+test("pages carry no inline script, as the Content-Security-Policy requires", () => {
+  for (const name of ["index.html", "login.html"]) {
+    const page = fs.readFileSync(path.join(root, "static", name), "utf8");
+    for (const match of page.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
+      assert.match(match[1], /src=/, `${name} has an inline <script>`);
+      assert.equal(match[2].trim(), "", `${name} has inline script content`);
+    }
+    assert.doesNotMatch(page, /\son[a-z]+=["']/i, `${name} has an inline event handler`);
+  }
+});
+
+const pageModules = ["playback.js", "events.js", "audit.js", "account.js", "admin.js", "realtime.js"];
+const moduleSource = Object.fromEntries(
+  pageModules.map((name) => [name, fs.readFileSync(path.join(root, "static", name), "utf8")]),
+);
+
+test("v2 pages (audit, account) are reachable from navigation", () => {
+  for (const page of ["audit", "account"]) {
+    assert.match(html, new RegExp(`data-page=["']${page}["']`));
+    assert.match(html, new RegExp(`data-page-target=["']${page}["']`));
+  }
+  for (const name of pageModules) {
+    assert.match(html, new RegExp(`<script src=["']/${name.replace(".", "\.")}["']></script>`));
+  }
+});
+
+test("index keeps every DOM id used by the page modules", () => {
+  const htmlIds = new Set(ids(html));
+  for (const [name, source] of Object.entries(moduleSource)) {
+    const used = [...source.matchAll(/\bel\(["']([^"']+)["']\)/g)].map((match) => match[1]);
+    const missing = [...new Set(used)].filter((id) => !htmlIds.has(id));
+    assert.deepEqual(missing, [], `${name} uses ids missing from index.html`);
+  }
+});
+
+test("dynamic markup never uses inline style attributes blocked by the CSP", () => {
+  for (const [name, source] of Object.entries({ "app.js": app, "ui.js": ui, ...moduleSource })) {
+    const code = source.replace(/^\s*\/\/.*$/gm, "");
+    assert.doesNotMatch(code, /style=["'$]/, `${name} writes an inline style attribute`);
+  }
+  assert.doesNotMatch(html, /\sstyle=["']/);
+});
+
+test("recordings page is the synchronized timeline player, not a segment list", () => {
+  for (const id of ["pbGrid", "pbTimeline", "pbTimelineLanes", "pbPlayhead", "pbCalendar", "pbPlay", "pbExport"]) {
+    assert.match(html, new RegExp(`id=["']${id}["']`));
+  }
+  for (const id of ["playbackCamera", "loadSegments", "segments"]) {
+    assert.doesNotMatch(html, new RegExp(`id=["']${id}["']`));
+  }
+  const zooms = [...html.matchAll(/data-pb-zoom=["'](\d+)["']/g)].map((match) => Number(match[1]));
+  assert.deepEqual(zooms, [86400, 21600, 3600, 900, 120]);
+});
+
+test("clicking the focused camera returns to the wall, with no overlay on the video", () => {
+  assert.match(ui, /if \(focusedWallCameraId\) exitWallFocus\(\);\s*else focusWallCamera\(camera\.id\);/);
+  assert.doesNotMatch(ui, /wall-fullscreen-bar/);
+  // Esc leaves focus before fullscreen where the browser allows it.
+  assert.match(ui, /keyboard\?*\.lock/);
+});
+
+test("Home Assistant URLs use the integration token, not the per-user stream token", () => {
+  const body = app.slice(app.indexOf("function cameraHaUrls"), app.indexOf("function cameraLiveMode"));
+  assert.match(body, /state\.integrationToken/);
+  assert.doesNotMatch(body, /state\.streamToken/);
 });

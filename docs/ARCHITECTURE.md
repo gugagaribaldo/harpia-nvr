@@ -21,7 +21,22 @@ The implementation is split by responsibility:
 - app event ingestion — narrow token-authenticated boundary for optional
   detection apps and camera-driver sidecars
 - `diagnostics.py` — stream probing and compatibility reports
-- `http_auth.py` / `http_utils.py` — HTTP auth and request parsing
+- `access.py` — role → capability matrix and the allowlist of every API
+  route; the single place that decides who may call what
+- `media_tokens.py` — signed, expiring per-user media tokens
+- `totp.py` — RFC 6238 codes and the signed sign-in challenge
+- `secret_box.py` — AES-256-GCM sealing of stored credentials, key loading and
+  the one-time migration of plaintext values
+- `audit.py` — separate `audit.sqlite3`: recording, coalescing bursty actions
+  (PTZ gestures, playback), queries, CSV export, retention and purge
+- `playback.py` — day timelines from segment files, recording calendars, and
+  MP4 clip exports (`ffmpeg` concat, stream copy)
+- `event_bus.py` — in-process publish/subscribe feeding Server-Sent Events
+  (`/api/stream`), filtered by role and camera access
+- `notifications.py` — webhook, ntfy and Telegram alerts with cool-down,
+  delivered from a worker thread
+- `http_auth.py` / `http_utils.py` — HTTP auth, lockout, trusted-proxy client
+  IP, and request parsing
 - `http_api.py` — API, HLS, media, and proxy route implementations
 - `http_handler.py` — request-handler facade
 - `http_server.py` — connection-bounded HTTP server
@@ -41,3 +56,10 @@ When changing behavior, keep the compatibility functions in `server.py`
 unless the existing tests and callers are updated in the same change. The goal
 is for `server.py` to stay orchestration-focused instead of becoming a
 monolith again.
+
+The browser UI is split the same way. `app.js` and `ui.js` keep the shell,
+cameras, live view and wall; `playback.js`, `events.js`, `audit.js`,
+`account.js`, `admin.js` and `realtime.js` each own one page or concern and
+talk through `harpia:*` DOM events (`harpia:status`, `harpia:navigate`,
+`harpia:camera-event`, `harpia:audit`). No page uses inline scripts or style
+attributes, so the Content-Security-Policy can stay at `'self'`.

@@ -417,7 +417,7 @@ struct LivePlayerView: View {
 
     private func logLiveDiagnostics(_ event: String, item: AVPlayerItem?) {
         #if DEBUG
-        guard ProcessInfo.processInfo.environment["PLAINNVR_STREAM_DIAGNOSTICS"] == "1" else { return }
+        guard ProcessInfo.processInfo.environment["HARPIA_NVR_STREAM_DIAGNOSTICS"] == "1" else { return }
         let current = player.currentTime().seconds
         let bufferedEnd = item?.loadedTimeRanges.last?.timeRangeValue.end.seconds
         let seekableEnd = item?.seekableTimeRanges.last?.timeRangeValue.end.seconds

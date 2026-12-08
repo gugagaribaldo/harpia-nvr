@@ -21,7 +21,7 @@ function loadUi() {
     fs.readFileSync(path.join(__dirname, "../static/ui.js"), "utf8"),
     context,
   );
-  return context.window.plainNvrUi;
+  return context.window.harpiaNvrUi;
 }
 
 test("wall layouts reserve the expected number of cells", () => {

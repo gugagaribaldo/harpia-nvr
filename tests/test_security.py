@@ -1,3 +1,4 @@
+import test_support  # noqa: F401  (isolates data directories)
 import io
 import json
 from datetime import timedelta
@@ -39,6 +40,8 @@ class RequestSafetyTests(unittest.TestCase):
                     handler, "auth_user", return_value="test"
                 ), patch.object(
                     handler, "auth_role", return_value=role
+                ), patch.object(
+                    server, "user_camera_ids", return_value=None
                 ):
                     self.assertEqual(
                         handler.ensure_authorized(urlparse(path)),
@@ -119,10 +122,10 @@ class RequestSafetyTests(unittest.TestCase):
             self.assertEqual(handler.ensure_same_origin(), expected)
         self.assertFalse(CapturedHandler({'Sec-Fetch-Site': 'cross-site'}).ensure_same_origin())
 
-    def test_session_cookie_prefers_harpia_and_accepts_legacy_cookie(self):
+    def test_only_the_harpia_session_cookie_is_accepted(self):
         for cookie, expected in [
             ("harpia_nvr_session=new", "new"),
-            ("plainnvr_session=legacy", "legacy"),
+            ("plainnvr_session=legacy", ""),
             (
                 "plainnvr_session=legacy; harpia_nvr_session=new",
                 "new",
@@ -133,21 +136,25 @@ class RequestSafetyTests(unittest.TestCase):
                 self.assertEqual(handler.session_id(), expected)
 
         handler = CapturedHandler()
+        handler.client_address = ("127.0.0.1", 1)
         cookies = handler.session_cookies("session-id")
-        self.assertIn(
-            (
-                "Set-Cookie",
-                "harpia_nvr_session=session-id",
-            ),
+        self.assertEqual(
             [(key, value.split(";", 1)[0]) for key, value in cookies],
+            [("Set-Cookie", "harpia_nvr_session=session-id")],
         )
-        self.assertIn(
-            (
-                "Set-Cookie",
-                "plainnvr_session=session-id",
-            ),
-            [(key, value.split(";", 1)[0]) for key, value in cookies],
-        )
+        self.assertIn("HttpOnly", cookies[0][1])
+        self.assertIn("SameSite=Lax", cookies[0][1])
+        self.assertNotIn("Secure", cookies[0][1])
+
+    def test_session_cookie_is_secure_behind_a_trusted_https_proxy(self):
+        handler = CapturedHandler({"X-Forwarded-Proto": "https"})
+        handler.client_address = ("10.0.0.2", 1)
+        with patch.object(server, "TRUSTED_PROXIES", server.http_auth_module.parse_networks("10.0.0.0/8")):
+            self.assertIn("; Secure", handler.session_cookie("id"))
+        untrusted = CapturedHandler({"X-Forwarded-Proto": "https"})
+        untrusted.client_address = ("192.168.1.9", 1)
+        with patch.object(server, "TRUSTED_PROXIES", server.http_auth_module.parse_networks("10.0.0.0/8")):
+            self.assertNotIn("Secure", untrusted.session_cookie("id"))
 
     def test_json_head_errors_have_no_body(self):
         handler = CapturedHandler()
@@ -194,7 +201,7 @@ class RequestSafetyTests(unittest.TestCase):
                 self.assertEqual(handler.status, 404)
 
     def test_proxy_accepts_registered_camera_and_blocks_foreign_origin(self):
-        for source in ("harpia_nvr_abc", "plainnvr_abc"):
+        for source in ("harpia_nvr_abc",):
             for headers, expected in [({'Upgrade': 'websocket'}, True), ({'Upgrade': 'websocket', 'Origin': 'http://evil', 'Host': 'nvr'}, False)]:
                 with self.subTest(source=source, origin=headers.get("Origin")):
                     handler = CapturedHandler(headers)
@@ -206,6 +213,13 @@ class RequestSafetyTests(unittest.TestCase):
                                 "src=harpia_nvr_abc",
                                 proxy.call_args.args[0],
                             )
+
+    def test_proxy_rejects_legacy_plainnvr_stream_names(self):
+        handler = CapturedHandler({'Upgrade': 'websocket'})
+        with patch.object(server.go2rtc, 'running', return_value=True), patch.object(handler, 'proxy_go2rtc_websocket') as proxy:
+            handler.handle_go2rtc_proxy(urlparse('/go2rtc/api/ws?src=plainnvr_abc'))
+        proxy.assert_not_called()
+        self.assertEqual(handler.status, 404)
 
     def test_hls_rejects_traversal_before_proxy(self):
         for path in ['../../config', '%2e%2e/config', 'unknown', 'playlist.m3u8/extra']:
@@ -324,20 +338,20 @@ class RequestSafetyTests(unittest.TestCase):
                     )
                     conn.execute(
                         "INSERT INTO sessions (id, username, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?)",
-                        ('session', 'admin', start.isoformat(), start.isoformat(), (start + timedelta(days=1)).isoformat()),
+                        (server.persistence_module.session_key('session'), 'admin', start.isoformat(), start.isoformat(), (start + timedelta(days=1)).isoformat()),
                     )
 
                 with patch.object(server, 'utcnow', return_value=start + timedelta(seconds=30)):
                     self.assertEqual(server.current_session_user('session'), 'admin')
                 with server.db_conn() as conn:
-                    row = conn.execute("SELECT last_seen_at FROM sessions WHERE id = 'session'").fetchone()
+                    row = conn.execute("SELECT last_seen_at FROM sessions WHERE id = ?", (server.persistence_module.session_key('session'),)).fetchone()
                 self.assertEqual(row['last_seen_at'], start.isoformat())
 
                 later = start + timedelta(seconds=server.SESSION_TOUCH_INTERVAL_SECONDS + 1)
                 with patch.object(server, 'utcnow', return_value=later):
                     self.assertEqual(server.current_session_user('session'), 'admin')
                 with server.db_conn() as conn:
-                    row = conn.execute("SELECT last_seen_at FROM sessions WHERE id = 'session'").fetchone()
+                    row = conn.execute("SELECT last_seen_at FROM sessions WHERE id = ?", (server.persistence_module.session_key('session'),)).fetchone()
                 self.assertEqual(row['last_seen_at'], later.isoformat())
 
                 with server.db_conn() as conn:
@@ -350,7 +364,7 @@ class RequestSafetyTests(unittest.TestCase):
                 with patch.object(server, 'utcnow', return_value=immediate):
                     self.assertEqual(server.current_session_user('session'), 'admin')
                 with server.db_conn() as conn:
-                    row = conn.execute("SELECT last_seen_at FROM sessions WHERE id = 'session'").fetchone()
+                    row = conn.execute("SELECT last_seen_at FROM sessions WHERE id = ?", (server.persistence_module.session_key('session'),)).fetchone()
                 self.assertEqual(row['last_seen_at'], immediate.isoformat())
             finally:
                 server.DATA_DIR = original_data
@@ -380,7 +394,13 @@ class ConnectionSafetyTests(unittest.TestCase):
             for _ in range(30):
                 self.assertTrue(server.valid_stream_auth(handler, urlparse('/live/abc/stream.m3u8')))
             self.assertEqual(auth.call_count, 30)
-        with patch.object(server, 'get_stream_token', return_value='token'), patch.object(server, 'basic_failure_limiter', server.LoginLimiter()), patch.object(server, 'authenticate_user', return_value=None) as auth:
+        # Repeated failures for one username lock that account first.
+        with patch.object(server, 'get_stream_token', return_value='token'), patch.object(server, 'basic_failure_limiter', server.LoginLimiter()), patch.object(server, 'account_lockout', server.http_auth_module.AccountLockout(threshold=5)), patch.object(server, 'authenticate_user', return_value=None) as auth:
+            for _ in range(30):
+                self.assertFalse(server.valid_stream_auth(handler, urlparse('/live/abc/stream.m3u8')))
+            self.assertEqual(auth.call_count, 5)
+        # Without the account lock, the per-peer limiter still bounds the work.
+        with patch.object(server, 'get_stream_token', return_value='token'), patch.object(server, 'basic_failure_limiter', server.LoginLimiter()), patch.object(server, 'account_lockout', server.http_auth_module.AccountLockout(threshold=1000)), patch.object(server, 'authenticate_user', return_value=None) as auth:
             for _ in range(30):
                 self.assertFalse(server.valid_stream_auth(handler, urlparse('/live/abc/stream.m3u8')))
             self.assertEqual(auth.call_count, 20)

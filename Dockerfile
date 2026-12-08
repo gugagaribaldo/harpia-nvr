@@ -40,13 +40,20 @@ RUN sed -i 's/\r$//' /configure.sh /test-mov-seek-bounds.sh \
     && sh /test-mov-seek-bounds.sh
 RUN sh /configure.sh
 
+# Hash-locked Python runtime dependencies (credential encryption).
+FROM python:3.14-alpine3.24 AS python-deps
+COPY build/python/requirements.txt /requirements.txt
+RUN python -m pip install --no-cache-dir --no-deps --only-binary=:all: \
+      --require-hashes --target /python-deps -r /requirements.txt \
+    && PYTHONPATH=/python-deps python -c "from cryptography.hazmat.primitives.ciphers.aead import AESGCM; AESGCM.generate_key(bit_length=256)"
+
 FROM python:3.14-alpine3.24
 RUN apk upgrade --no-cache \
     && apk add --no-cache ca-certificates tzdata \
     && python -m pip uninstall -y pip
+COPY --from=python-deps /python-deps /usr/local/lib/python3.14/site-packages/
 COPY --from=go2rtc-build /go2rtc /usr/local/bin/go2rtc
 COPY --from=tapoctl-build /harpia-nvr-tapoctl /usr/local/bin/harpia-nvr-tapoctl
-COPY --from=tapoctl-build /harpia-nvr-tapoctl /usr/local/bin/plainnvr-tapoctl
 COPY --from=ffmpeg-build /opt/ffmpeg/bin /usr/local/bin/
 COPY --from=ffmpeg-build /src/COPYING.LGPLv3 /usr/share/licenses/ffmpeg/COPYING.LGPLv3
 COPY --from=go2rtc-build /licenses /usr/share/licenses/go2rtc/
@@ -59,6 +66,7 @@ WORKDIR /app
 
 COPY app /app/app
 COPY static /app/static
+COPY VERSION /app/VERSION
 RUN chmod -R a+rX /app/app /app/static \
     && mkdir -p /data /recordings && chown 568:568 /data /recordings
 

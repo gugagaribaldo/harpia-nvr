@@ -1,3 +1,4 @@
+import hashlib
 import json
 import secrets
 import sqlite3
@@ -36,6 +37,178 @@ def ensure_user_schema(conn):
             "ALTER TABLE users ADD COLUMN "
             "role TEXT NOT NULL DEFAULT 'admin'"
         )
+    if "password_changed_at" not in columns:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN "
+            "password_changed_at TEXT NOT NULL DEFAULT ''"
+        )
+    if "camera_scope" not in columns:
+        # 'all' keeps 1.x behaviour; 'selected' limits the user to user_cameras.
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN "
+            "camera_scope TEXT NOT NULL DEFAULT 'all'"
+        )
+    if "totp_secret" not in columns:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN "
+            "totp_secret TEXT NOT NULL DEFAULT ''"
+        )
+    if "totp_enabled" not in columns:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN "
+            "totp_enabled INTEGER NOT NULL DEFAULT 0"
+        )
+    if "totp_last_step" not in columns:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN "
+            "totp_last_step INTEGER NOT NULL DEFAULT 0"
+        )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS user_cameras (
+            username TEXT NOT NULL,
+            camera_id TEXT NOT NULL,
+            PRIMARY KEY (username, camera_id),
+            FOREIGN KEY(username)
+                REFERENCES users(username)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            FOREIGN KEY(camera_id)
+                REFERENCES cameras(id)
+                ON DELETE CASCADE
+        )
+        """
+    )
+
+
+def user_camera_scope(username, *, db_conn):
+    """Return None when a user may see every camera, else a set of IDs."""
+    with db_conn() as conn:
+        row = conn.execute(
+            "SELECT camera_scope FROM users WHERE username = ?",
+            (str(username or ""),),
+        ).fetchone()
+        if not row:
+            return set()
+        if row["camera_scope"] != "selected":
+            return None
+        rows = conn.execute(
+            "SELECT camera_id FROM user_cameras WHERE username = ?",
+            (str(username or ""),),
+        ).fetchall()
+    return {item["camera_id"] for item in rows}
+
+
+def set_user_camera_scope(
+    username,
+    camera_ids,
+    *,
+    validate_username,
+    unquote,
+    db_conn,
+    iso_now,
+):
+    """Limit a user to camera_ids, or allow every camera when it is None."""
+    username = validate_username(unquote(username))
+    with db_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if not conn.execute(
+            "SELECT 1 FROM users WHERE username = ?",
+            (username,),
+        ).fetchone():
+            return False
+        conn.execute(
+            "DELETE FROM user_cameras WHERE username = ?",
+            (username,),
+        )
+        if camera_ids is None:
+            scope = "all"
+        else:
+            scope = "selected"
+            known = {
+                row["id"]
+                for row in conn.execute("SELECT id FROM cameras").fetchall()
+            }
+            for camera_id in sorted({str(item) for item in camera_ids}):
+                if camera_id not in known:
+                    raise ValueError(f"Unknown camera: {camera_id}")
+                conn.execute(
+                    "INSERT INTO user_cameras (username, camera_id) VALUES (?, ?)",
+                    (username, camera_id),
+                )
+        conn.execute(
+            "UPDATE users SET camera_scope = ?, updated_at = ? WHERE username = ?",
+            (scope, iso_now(), username),
+        )
+    return True
+
+
+def session_key(session_id):
+    """Return the at-rest form of a session ID.
+
+    Only a SHA-256 digest is stored, so a copy of the database cannot be used
+    to impersonate a signed-in user.
+    """
+    return hashlib.sha256(
+        str(session_id or "").encode("utf-8")
+    ).hexdigest()
+
+
+def ensure_event_schema(conn):
+    columns = {
+        row["name"]
+        for row in conn.execute(
+            "PRAGMA table_info(recorder_events)"
+        ).fetchall()
+    }
+    if "kind" not in columns:
+        conn.execute(
+            "ALTER TABLE recorder_events ADD COLUMN "
+            "kind TEXT NOT NULL DEFAULT 'recorder'"
+        )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS recorder_events_camera_time "
+        "ON recorder_events(camera_id, created_at)"
+    )
+
+
+def ensure_session_schema(conn):
+    columns = {
+        row["name"]
+        for row in conn.execute(
+            "PRAGMA table_info(sessions)"
+        ).fetchall()
+    }
+    for name in ("ip", "user_agent"):
+        if name not in columns:
+            conn.execute(
+                f"ALTER TABLE sessions ADD COLUMN "
+                f"{name} TEXT NOT NULL DEFAULT ''"
+            )
+
+    hashed = conn.execute(
+        "SELECT value FROM app_settings "
+        "WHERE key = 'sessions_hashed'"
+    ).fetchone()
+    if hashed:
+        return
+    rows = conn.execute(
+        "SELECT id FROM sessions"
+    ).fetchall()
+    for row in rows:
+        conn.execute(
+            "UPDATE sessions SET id = ? WHERE id = ?",
+            (session_key(row["id"]), row["id"]),
+        )
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO app_settings (
+            key, value, updated_at
+        )
+        VALUES ('sessions_hashed', '1', ?)
+        """,
+        (datetime.now(timezone.utc).isoformat(),),
+    )
 
 
 def get_db(data_dir, db_path):
@@ -438,12 +611,28 @@ def list_users(*, db_conn):
     with db_conn() as conn:
         rows = conn.execute(
             """
-            SELECT username, role, created_at, updated_at
+            SELECT username, role, created_at, updated_at,
+                   password_changed_at, camera_scope, totp_enabled
             FROM users
             ORDER BY username COLLATE NOCASE
             """
         ).fetchall()
-    return [dict(row) for row in rows]
+        scopes = {}
+        for row in conn.execute(
+            "SELECT username, camera_id FROM user_cameras"
+        ).fetchall():
+            scopes.setdefault(row["username"], []).append(row["camera_id"])
+    users = []
+    for row in rows:
+        user = dict(row)
+        user["totp_enabled"] = bool(user["totp_enabled"])
+        user["camera_ids"] = (
+            sorted(scopes.get(user["username"], []))
+            if user["camera_scope"] == "selected"
+            else None
+        )
+        users.append(user)
+    return users
 
 
 def delete_user(
@@ -587,6 +776,8 @@ def create_session(
     cleanup_expired_sessions,
     utcnow,
     session_ttl_seconds,
+    ip="",
+    user_agent="",
 ):
     session_id = secrets.token_urlsafe(32)
     now = utcnow()
@@ -600,16 +791,19 @@ def create_session(
             """
             INSERT INTO sessions (
                 id, username, created_at,
-                last_seen_at, expires_at
+                last_seen_at, expires_at,
+                ip, user_agent
             )
-            VALUES (?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                session_id,
+                session_key(session_id),
                 username,
                 now.isoformat(),
                 now.isoformat(),
                 expires_at.isoformat(),
+                str(ip or "")[:64],
+                str(user_agent or "")[:256],
             ),
         )
     return session_id
@@ -625,8 +819,67 @@ def delete_session(
     with db_conn() as conn:
         conn.execute(
             "DELETE FROM sessions WHERE id = ?",
-            (session_id,),
+            (session_key(session_id),),
         )
+
+
+def session_alive(session_digest, *, db_conn, iso_now):
+    """Return whether a stored session digest still names a live session."""
+    if not session_digest:
+        return False
+    with db_conn() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM sessions "
+            "WHERE id = ? AND expires_at > ?",
+            (session_digest, iso_now()),
+        ).fetchone()
+    return row is not None
+
+
+def revoke_user_sessions(
+    username,
+    *,
+    db_conn,
+    keep_session_id=None,
+):
+    """Delete every session of a user, optionally keeping the caller's own."""
+    keep = (
+        session_key(keep_session_id)
+        if keep_session_id
+        else ""
+    )
+    with db_conn() as conn:
+        cursor = conn.execute(
+            "DELETE FROM sessions "
+            "WHERE username = ? AND id != ?",
+            (str(username or ""), keep),
+        )
+    return cursor.rowcount
+
+
+def set_user_password(
+    username,
+    password,
+    *,
+    validate_username,
+    validate_password,
+    password_hash,
+    unquote,
+    db_conn,
+    iso_now,
+):
+    username = validate_username(unquote(username))
+    password = validate_password(password)
+    hashed = password_hash(password)
+    now = iso_now()
+    with db_conn() as conn:
+        cursor = conn.execute(
+            "UPDATE users SET password_hash = ?, "
+            "password_changed_at = ?, updated_at = ? "
+            "WHERE username = ?",
+            (hashed, now, now, username),
+        )
+    return cursor.rowcount > 0
 
 
 def current_session_user(
@@ -639,6 +892,7 @@ def current_session_user(
     if not session_id:
         return None
 
+    session_id = session_key(session_id)
     with db_conn() as conn:
         row = conn.execute(
             "SELECT * FROM sessions WHERE id = ?",
@@ -787,6 +1041,7 @@ def init_db(
             """
         )
         ensure_user_schema(conn)
+        ensure_event_schema(conn)
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS sessions (
@@ -810,6 +1065,37 @@ def init_db(
             )
             """
         )
+        ensure_session_schema(conn)
         bootstrap_auth_from_env(conn)
         ensure_stream_token(conn)
+        ensure_secret_setting(conn, "media_token_secret")
         cleanup_expired_sessions(conn)
+
+
+def ensure_secret_setting(conn, key):
+    """Return a random server-side secret kept in app_settings."""
+    row = conn.execute(
+        "SELECT value FROM app_settings WHERE key = ?",
+        (key,),
+    ).fetchone()
+    if row and row["value"]:
+        return row["value"]
+    value = secrets.token_hex(32)
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO app_settings (
+            key, value, updated_at
+        )
+        VALUES (?, ?, ?)
+        """,
+        (key, value, datetime.now(timezone.utc).isoformat()),
+    )
+    return value
+
+
+def rotate_secret_setting(conn, key):
+    conn.execute(
+        "DELETE FROM app_settings WHERE key = ?",
+        (key,),
+    )
+    return ensure_secret_setting(conn, key)

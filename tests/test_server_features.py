@@ -1,3 +1,4 @@
+import test_support  # noqa: F401  (isolates data directories)
 import os
 from pathlib import Path
 import subprocess
@@ -108,7 +109,7 @@ assert sock.sent.endswith(b'{}')
             server.go2rtc, "configure_camera"
         ):
             server.DATA_DIR = Path(tmp)
-            server.DB_PATH = Path(tmp) / "plainnvr.sqlite3"
+            server.DB_PATH = Path(tmp) / "nvr.sqlite3"
             try:
                 server.init_db()
                 camera = server.create_camera(
@@ -136,7 +137,7 @@ assert sock.sent.endswith(b'{}')
             server.go2rtc, "configure_camera"
         ):
             server.DATA_DIR = Path(tmp)
-            server.DB_PATH = Path(tmp) / "plainnvr.sqlite3"
+            server.DB_PATH = Path(tmp) / "nvr.sqlite3"
             try:
                 server.init_db()
                 camera = server.create_camera(
@@ -160,8 +161,14 @@ assert sock.sent.endswith(b'{}')
                         "WHERE id = ?",
                         (camera["id"],),
                     ).fetchone()
+                # Stored sealed, never as plaintext.
+                self.assertTrue(row["tapo_password"].startswith("enc:v1:"))
+                self.assertNotIn("owner-secret", row["tapo_password"])
                 self.assertEqual(
-                    row["tapo_password"],
+                    server.secret_box.open_value(
+                        "cameras.tapo_password",
+                        row["tapo_password"],
+                    ),
                     "owner-secret",
                 )
 
@@ -176,8 +183,14 @@ assert sock.sent.endswith(b'{}')
                         "WHERE id = ?",
                         (camera["id"],),
                     ).fetchone()
+                # Stored sealed, never as plaintext.
+                self.assertTrue(row["tapo_password"].startswith("enc:v1:"))
+                self.assertNotIn("owner-secret", row["tapo_password"])
                 self.assertEqual(
-                    row["tapo_password"],
+                    server.secret_box.open_value(
+                        "cameras.tapo_password",
+                        row["tapo_password"],
+                    ),
                     "owner-secret",
                 )
             finally:
